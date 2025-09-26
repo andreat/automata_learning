@@ -1,0 +1,6 @@
+[submodule "dfaminer"]
+	path = dfaminer
+	url = https://github.com/liyong31/DFAMiner
+[submodule "decomposed_dfa"]
+	path = decomposed_dfa
+	url = https://github.com/MJJ-Shuai/dfa_decomposed_3DFA
