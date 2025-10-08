@@ -4,3 +4,6 @@
 [submodule "decomposed_dfa"]
 	path = decomposed_dfa
 	url = https://github.com/MJJ-Shuai/dfa_decomposed_3DFA
+[submodule "pyroll"]
+	path = pyroll
+	url = https://github.com/andreat/pyroll
