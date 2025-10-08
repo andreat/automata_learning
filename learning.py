@@ -2,6 +2,12 @@ import argparse
 import os
 import sys
 
+def getPath(path):
+  if path.startswith('/'):
+    return path
+  else:
+    return '../' + path
+
 if __name__ == '__main__':
   ENGINES = ['dfaminer', 'decomposed', 'roll']
   OUTPUT_FORMAT = ['dot', 'textual']
@@ -66,7 +72,7 @@ if __name__ == '__main__':
 
   match generalArgs.engine:
     case 'dfaminer':
-      cmdline = f'cd dfaminer; python3 dfaminer.py --file ../{generalArgs.file} --out ../{generalArgs.out}' 
+      cmdline = f'cd dfaminer; python3 dfaminer.py --file {getPath(generalArgs.file)} --out {getPath(generalArgs.out)}' 
       if generalArgs.output_format: 
         cmdline = cmdline + f' --output-format {generalArgs.output_format}' 
       if generalArgs.intermediate: 
@@ -87,7 +93,7 @@ if __name__ == '__main__':
         cmdline = cmdline + f' --verify {generalArgs.verify}'
       cmdline = cmdline + '; cd ..'
     case 'decomposed':
-      cmdline = f'cd decomposed_dfa; python3 run_benchmark.py --json ../{generalArgs.json}'
+      cmdline = f'cd decomposed_dfa; python3 run_benchmark.py --json {getPath(generalArgs.json)}'
       match generalArgs.method:
         case 'pareto-apta':
           cmdline = cmdline + ' --test-file test_decomposed.py'
