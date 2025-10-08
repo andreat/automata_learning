@@ -45,7 +45,7 @@ if __name__ == '__main__':
   dfaminer_parser.add_argument('--verify', action='store_true', required=False, default=False,
                                help='verify resultant DFA')
 
-  decomposed_parser = subparsers.add_parser('decomposed_dfa')
+  decomposed_parser = subparsers.add_parser('decomposed')
   # decomposed_dfa options, copy/paste/adapted from decomposed_dfa/run_benchmark.py
   decomposed_parser.add_argument('--method', required=True, choices=DECOMPOSED_METHOD_CHOICES,
                                  default=DECOMPOSED_METHOD_CHOICES_DEFAULT,
@@ -59,7 +59,7 @@ if __name__ == '__main__':
   decomposed_parser.add_argument("--solver-fact", choices=DECOMPOSED_SOLVER_CHOICES, 
                                  default=DECOMPOSED_SOLVER_CHOICES_DEFAULT,
                                  help="SAT solver to use")
-  decomposed_parser.add_argument("--optimized", type=str, default="true",
+  decomposed_parser.add_argument("--optimized", action='store_true', default=True,
                                  help="whether optimize the construction")
 
   generalArgs = main_parser.parse_args()
@@ -87,7 +87,7 @@ if __name__ == '__main__':
         cmdline = cmdline + f' --verify {generalArgs.verify}'
       cmdline = cmdline + '; cd ..'
     case 'decomposed':
-      cmdline = f'cd decomposed_dfa; python3 run_benchmark.py --json {generalArgs.json}'
+      cmdline = f'cd decomposed_dfa; python3 run_benchmark.py --json ../{generalArgs.json}'
       match generalArgs.method:
         case 'pareto-apta':
           cmdline = cmdline + ' --test-file test_decomposed.py'
