@@ -6,8 +6,12 @@ if __name__ == '__main__':
   ENGINES = ['dfaminer', 'decomposed', 'roll']
   OUTPUT_FORMAT = ['dot', 'textual']
   OUTPUT_FORMAT_DEFAULT = 'textual'
-  SOLVER_CHOICES = ['cadical103', 'cadical153', 'cadical195', 'gluecard4', 'glucose4', 'glucose42', 'lingeling', 'maplechrono', 'mergesat3', 'minisat22']
-  SOLVER_CHOICES_DEFAULT = 'cadical195'
+  DFAMINER_SOLVER_CHOICES = ['cadical103', 'cadical153', 'cadical195', 'gluecard4', 'glucose4', 'glucose42', 'lingeling', 'maplechrono', 'mergesat3', 'minisat22']
+  DFAMINER_SOLVER_CHOICES_DEFAULT = 'cadical195'
+  DECOMPOSED_METHOD_CHOICES = ['pareto-apta', 'pareto-3dfa', 'states-optimal']
+  DECOMPOSED_METHOD_CHOICES_DEFAULT = 'pareto-3dfa'
+  DECOMPOSED_SOLVER_CHOICES = ['Cadical195', 'Glucose4']
+  DECOMPOSED_SOLVER_CHOICES_DEFAULT = 'Cadical195'
  
   main_parser = argparse.ArgumentParser(description='Learning different types of automata')
   
@@ -25,7 +29,7 @@ if __name__ == '__main__':
   dfaminer_parser.add_argument('--intermediate', metavar='path', required=False, default=None,
                                help='path to output the intermediate 3DFA')
   dfaminer_parser.add_argument('--solver', type=str.lower, required=False,
-                               choices=SOLVER_CHOICES, default=SOLVER_CHOICES_DEFAULT,
+                               choices=DFAMINER_SOLVER_CHOICES, default=DFAMINER_SOLVER_CHOICES_DEFAULT,
                                help='choose the SAT solver')
   dfaminer_parser.add_argument('--lower', type=int, required=False, default=1,
                                help='the lower bound for the DFA')
@@ -41,37 +45,65 @@ if __name__ == '__main__':
   dfaminer_parser.add_argument('--verify', action='store_true', required=False, default=False,
                                help='verify resultant DFA')
 
+  decomposed_parser = subparsers.add_parser('decomposed_dfa')
+  # decomposed_dfa options, copy/paste/adapted from decomposed_dfa/run_benchmark.py
+  decomposed_parser.add_argument('--method', required=True, choices=DECOMPOSED_METHOD_CHOICES,
+                                 default=DECOMPOSED_METHOD_CHOICES_DEFAULT,
+                                 help='the solution method to use')
+  decomposed_parser.add_argument('--json', required=True,
+                                 help='JSON input file')
+  decomposed_parser.add_argument('--n-dfas-min', type=int,
+                                 help="minimum number of DFAs to use")
+  decomposed_parser.add_argument("--n-dfas-max", type=int,
+                                 help="maximum number of DFAs to use")
+  decomposed_parser.add_argument("--solver-fact", choices=DECOMPOSED_SOLVER_CHOICES, 
+                                 default=DECOMPOSED_SOLVER_CHOICES_DEFAULT,
+                                 help="SAT solver to use")
+  decomposed_parser.add_argument("--optimized", type=str, default="true",
+                                 help="whether optimize the construction")
+
   generalArgs = main_parser.parse_args()
 
   match generalArgs.engine:
     case 'dfaminer':
-      if generalArgs.file is None:
-        print("Missing mandatory option --file")
-      elif generalArgs.out is None:
-        print("Missing mandatory option --out")
-      else:
-        cmdline = f'cd dfaminer; python3 dfaminer.py --file ../{generalArgs.file} --out ../{generalArgs.out}' 
-        if generalArgs.output_format: 
-          cmdline = cmdline + f' --output-format {generalArgs.output_format}' 
-        if generalArgs.intermediate: 
-          cmdline = cmdline + f' --intermediate {generalArgs.intermediate}'
-        if generalArgs.solver: 
-          cmdline = cmdline + f' --solver {generalArgs.solver}'
-        if generalArgs.lower: 
-          cmdline = cmdline + f' --lower {generalArgs.lower}'
-        if generalArgs.upper: 
-          cmdline = cmdline + f' --upper {generalArgs.upper}'
-        if generalArgs.sdfa: 
-          cmdline = cmdline + f' --3dfa {generalArgs.sdfa}'
-        if generalArgs.nobfs: 
-          cmdline = cmdline + f' --nobfs {generalArgs.nobfs}'
-        if generalArgs.safety: 
-          cmdline = cmdline + f' --safety {generalArgs.safety}'
-        if generalArgs.verify: 
-          cmdline = cmdline + f' --verify {generalArgs.verify}'
-        cmdline = cmdline + '; cd ..'
-        os.system(cmdline)
+      cmdline = f'cd dfaminer; python3 dfaminer.py --file ../{generalArgs.file} --out ../{generalArgs.out}' 
+      if generalArgs.output_format: 
+        cmdline = cmdline + f' --output-format {generalArgs.output_format}' 
+      if generalArgs.intermediate: 
+        cmdline = cmdline + f' --intermediate {generalArgs.intermediate}'
+      if generalArgs.solver: 
+        cmdline = cmdline + f' --solver {generalArgs.solver}'
+      if generalArgs.lower: 
+        cmdline = cmdline + f' --lower {generalArgs.lower}'
+      if generalArgs.upper: 
+        cmdline = cmdline + f' --upper {generalArgs.upper}'
+      if generalArgs.sdfa: 
+        cmdline = cmdline + f' --3dfa {generalArgs.sdfa}'
+      if generalArgs.nobfs: 
+        cmdline = cmdline + f' --nobfs {generalArgs.nobfs}'
+      if generalArgs.safety: 
+        cmdline = cmdline + f' --safety {generalArgs.safety}'
+      if generalArgs.verify: 
+        cmdline = cmdline + f' --verify {generalArgs.verify}'
+      cmdline = cmdline + '; cd ..'
     case 'decomposed':
-      print('Engine: decomposed_dfa')
+      cmdline = f'cd decomposed_dfa; python3 run_benchmark.py --json {generalArgs.json}'
+      match generalArgs.method:
+        case 'pareto-apta':
+          cmdline = cmdline + ' --test-file test_decomposed.py'
+        case 'pareto-3dfa': 
+          cmdline = cmdline + ' --test-file test.py'
+        case 'states-optimal':
+          cmdline = cmdline + ' --test-file test_MinimumNumberStates.py'
+      if generalArgs.n_dfas_min:
+        cmdline = cmdline + f' --n-dfas-min {generalArgs.n_dfas_min}'
+      if generalArgs.n_dfas_max:
+        cmdline = cmdline + f' --n-dfas-max {generalArgs.n_dfas_max}'
+      if generalArgs.solver_fact:
+        cmdline = cmdline + f' --solver-fact {generalArgs.solver_fact}'
+      if generalArgs.optimized:
+        cmdline = cmdline + f' --optimized {generalArgs.optimized}'
+      cmdline = cmdline + '; cd ..'
     case 'roll':
       print('Engine: roll')
+  os.system(cmdline)
