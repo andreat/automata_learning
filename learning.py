@@ -23,16 +23,16 @@ def getDfaminerParser(subparsers):
                                help='path to output DFA')
   dfaminer_parser.add_argument('--output-format', type=str.lower, 
                                choices=DFAMINER_OUTPUT_FORMAT, default=DFAMINER_OUTPUT_FORMAT_DEFAULT,
-                               help='the format for the output')
+                               help='the format for the output (default: %(default)s)')
   dfaminer_parser.add_argument('--intermediate', metavar='path', default=None, 
                                help='path to output the intermediate 3DFA')
   dfaminer_parser.add_argument('--solver', type=str.lower, 
                                choices=DFAMINER_SOLVER_CHOICES, default=DFAMINER_SOLVER_CHOICES_DEFAULT,
-                               help='choose the SAT solver')
+                               help='choose the SAT solver (default: %(default)s)')
   dfaminer_parser.add_argument('--lower', type=int, default=1, 
-                               help='the lower bound for the DFA')
+                               help='the lower bound for the DFA (default: %(default)s)')
   dfaminer_parser.add_argument('--upper', type=int, default=sys.maxsize, 
-                               help='the upper bound for the DFA')
+                               help='the upper bound for the DFA (default: unlimited)')
   dfaminer_parser.add_argument('--3dfa', action='store_true', dest='sdfa',
                                help='use three valued DFA for inference')
   dfaminer_parser.add_argument('--nobfs', action='store_true', 
@@ -77,7 +77,7 @@ def getDecomposedParser(subparsers):
   # decomposed_dfa options, copy/paste/adapted from decomposed_dfa/run_benchmark.py
   decomposed_parser.add_argument('method', choices=DECOMPOSED_METHOD_CHOICES,
                                  default=DECOMPOSED_METHOD_CHOICES_DEFAULT,
-                                 help='the solution method to use')
+                                 help='the solution method to use (default: %(default)s)')
   decomposed_parser.add_argument('--json', metavar='file', required=True,
                                  help='JSON input file')
   decomposed_parser.add_argument('--n-dfas-min', type=int, metavar='int',
@@ -86,7 +86,7 @@ def getDecomposedParser(subparsers):
                                  help="maximum number of DFAs to use")
   decomposed_parser.add_argument("--solver-fact", choices=DECOMPOSED_SOLVER_CHOICES, 
                                  default=DECOMPOSED_SOLVER_CHOICES_DEFAULT,
-                                 help="SAT solver to use")
+                                 help="SAT solver to use (default: %(default)s)")
   decomposed_parser.add_argument("--optimized", action='store_true',
                                  help="whether to optimize the construction")
   return decomposed_parser
@@ -112,6 +112,13 @@ def getDecomposedCommandline(args):
   return cmdline
 
 def getRollParser(subparsers):
+  ROLL_DFDA_CHOICES = ['periodic', 'recurrent', 'syntactic']
+  ROLL_DFDA_CHOICES_DEFAULT = 'syntactic'
+  ROLL_DS_CHOICES = ['table', 'tree']
+  ROLL_DS_CHOICES_DEFAULT = 'table'
+  ROLL_APPROX_CHOICES = ['over', 'under']
+  ROLL_APPROX_CHOICES_DEFAULT = 'under'
+
   roll_parser = subparsers.add_parser('roll', 
                                       help='use ROLL to work with Büchi automata')
   # adapted from the ROLL help
@@ -168,6 +175,8 @@ def getRollParser(subparsers):
                                                      help='learn the automaton specified by the input LTL formula')
   roll_translate_parser.add_argument('--ltl', type=str, required=True, 
                                      help='the LTL formula to translate')
+  roll_translate_parser.add_argument('--fin', action='store_true', 
+                                     help='interpret the input LTL formula over finite words')
   
   roll_sampling_learn_parser = roll_subparsers.add_parser('sampling:learn', aliases=['s:l'], 
                                                           parents=[roll_input_automaton_single_parser, roll_probability_parser], 
@@ -182,19 +191,62 @@ def getRollParser(subparsers):
   roll_congruence_include_parser = roll_subparsers.add_parser('congruence:include', aliases=['c:i'], parents=[roll_input_automata_double_parser], 
                                                               help='use congruence to prove inclusion between automata')
 
-  roll_parser.add_argument('--compile', action='store_true',
+  roll_parser.add_argument('--compile', action='store_true', 
                            help='whether to compile ROLL before using it')
+  roll_parser.add_argument('--approx', choices=ROLL_APPROX_CHOICES, default=ROLL_APPROX_CHOICES_DEFAULT, 
+                           help='type of approximation in BA construction for FDFAs (default: %(default)s)')
   roll_parser.add_argument('--bs', action='store_true', 
                            help='use binary search for finding a suffix in counterexample')
-  roll_parser.add_argument('--bsim', action='store_true',
-                           help='use backward simulation in congruence-based algorithm')
-  roll_parser.add_argument('--congr', action='store_true',
-                           help='use congruence-based algorithm for inclusion checking')
-  roll_parser.add_argument('--congro', action='store_true',
-                           help='use asymptotically optimal congruence-based algorithm for inclusion checking')
+  roll_parser.add_argument('--bsim', action='store_true', 
+                           help='use the backward simulation in congruence-based algorithm')
+  roll_parser.add_argument('--congr', action='store_true', 
+                           help='use the congruence-based algorithm for inclusion checking')
+  roll_parser.add_argument('--congro', action='store_true', 
+                           help='use the asymptotically optimal congruence-based algorithm for inclusion checking')
   roll_parser.add_argument('--dba', action='store_true', 
                            help='transition-based DBA as the learning target')
-  
+  roll_parser.add_argument('--dfda', choices=ROLL_DFDA_CHOICES, default=ROLL_DFDA_CHOICES_DEFAULT,
+                           help='type of FDFA for learning an ω-regular language (default: %(default)s)')
+  roll_parser.add_argument('--ds', choices=ROLL_DS_CHOICES, default=ROLL_DS_CHOICES_DEFAULT, 
+                           help='type of data structure used for learning (default: %(default)s)')
+  roll_parser.add_argument('--dot', action='store_true', 
+                           help='output automaton in DOT format')
+  roll_parser.add_argument('--fsim', action='store_true', 
+                           help='use forward simulation in congruence-based algorithm')
+  roll_parser.add_argument('--kb', type=int, metavar='int', 
+                           help='size of the knowledge base')
+  roll_parser.add_argument('--lazyeq', action='store_true', 
+                           help='use equivalence check as the last resort')
+  roll_parser.add_argument('--ldba', action='store_true', 
+                           help='use limit-deterministic BA as the learned BA')
+  roll_parser.add_argument('--ldollar', action='store_true', 
+                           help='use L$ automata for learning an ω-regular language')
+  roll_parser.add_argument('--limit', action='store_true', 
+                           help='use limit FDFA for learning an ω-regular language')
+  roll_parser.add_argument('--log', type=str, metavar='file', 
+                           help='output log to the specified file')
+  roll_parser.add_argument('--mp', action='store_true', 
+                           help='use the Maler-Pnueli algorithm for learning weak DBA language')
+  roll_parser.add_argument('--ncsb', action='store_true', 
+                           help='use the NCSB algorithm for complementation')
+  roll_parser.add_argument('--out', type=str, metavar='file', 
+                           help='output learned automaton into the specified file')
+  roll_parser.add_argument('--p', type=float, metavar='real', 
+                           help='probability to terminate during sampling')
+  roll_parser.add_argument('--par', action='store_true', 
+                           help='RABIT and Spot work in parallel in the complement teacher')
+  roll_parser.add_argument('--rev', action='store_true', 
+                           help='complement teacher to learn the target nondeterministic BA')
+  roll_parser.add_argument('--sim', action='store_true', 
+                           help='use forward/backward simulation in congruence-based algorithm')
+  roll_parser.add_argument('--spot', action='store_true', 
+                           help='use Spot for checking inclusion in learning/complementation')
+  roll_parser.add_argument('-v', action='count', default=0, 
+                           help='increase output verbosity')
+  roll_parser.add_argument('--wdba-limit', action='store_true', 
+                           help='use weak DBA as the learning target via Limit FDFA')
+  roll_parser.add_argument('--wdba-leading', action='store_true', 
+                           help='use weak DBA as the learning target via learning leading DFA')
   return roll_parser
 
 def getRollCommandline(args):
@@ -208,21 +260,23 @@ def getRollCommandline(args):
     case 'play':
       cmdline = cmdline + ' play'
     case 'convert':
-      cmdline = cmdline + f' convert {args.in_first} {args.in_second} -out2 {args.out_first} {args.out_second}'
+      cmdline = cmdline + f' convert {getPath(args.in_first)} {getPath(args.in_second)} -out2 {getPath(args.out_first)} {getPath(args.out_second)}'
     case 'learn':
-      cmdline = cmdline + f' learn {args.aut}'
+      cmdline = cmdline + f' learn {getPath(args.aut)}'
     case 'complement':
-      cmdline = cmdline + f' complement {args.aut}'      
+      cmdline = cmdline + f' complement {getPath(args.aut)}'      
     case 'include':
-      cmdline = cmdline + f' include {args.aut_first} {args.aut_second}'
+      cmdline = cmdline + f' include {getPath(args.aut_first)} {getPath(args.aut_second)}'
     case 'translate':
       cmdline = cmdline + f' translate {args.ltl}'
     case 'sampling:learn':
-      cmdline = cmdline + f' sameq {args.e} {args.d} {args.aut}'
+      cmdline = cmdline + f' sameq {args.e} {args.d} {getPath(args.aut)}'
     case 'sampling:include':
-      cmdline = cmdline + f' include2 {args.e} {args.d} {args.k} {args.aut_first} {args.aut_second}'
+      cmdline = cmdline + f' include2 {args.e} {args.d} {args.k} {getPath(args.aut_first)} {getPath(args.aut_second)}'
     case 'congruence:include':
       cmdline = cmdline + f' include3 {args.aut_first} {args.aut_second}'
+  if args.approx:
+    cmdline = cmdline + f' -{args.approx}'
   if args.bs:
     cmdline = cmdline + ' -bs'
   if args.bsim:
@@ -233,6 +287,50 @@ def getRollCommandline(args):
     cmdline = cmdline + ' -congro'
   if args.dba:
     cmdline = cmdline + ' -dba'
+  if args.dot:
+    cmdline = cmdline + ' -dot'
+  if args.ds:
+    cmdline = cmdline + f' -{args.ds}'
+  if args.fdfa:
+    cmdline = cmdline + f' -{args.dfda}'
+  if args.fin:
+    cmdline = cmdline + ' -fin'
+  if args.fsim:
+    cmdline = cmdline + ' -fsim'
+  if args.kb:
+    cmdline = cmdline + f' -kb {args.kb}'
+  if args.lazyeq:
+    cmdline = cmdline + ' -lazyeq'
+  if args.ldba:
+    cmdline = cmdline + ' -ldba'
+  if args.ldollar:
+    cmdline = cmdline + ' -ldollar'
+  if args.limit:
+    cmdline = cmdline + ' -limit'
+  if args.log:
+    cmdline = cmdline + f' -log {getPath(args.log)}'
+  if args.mp:
+    cmdline = cmdline + ' -mp'
+  if args.ncsb:
+    cmdline = cmdline + ' -ncsb'
+  if args.out:
+    cmdline = cmdline + f' -out {getPath(args.out)}'
+  if args.p:
+    cmdline = cmdline + f' -p {args.p}'
+  if args.par:
+    cmdline = cmdline + ' -par'
+  if args.rev:
+    cmdline = cmdline + ' -rev'
+  if args.sim:
+    cmdline = cmdline + ' -sim'
+  if args.spot:
+    cmdline = cmdline + ' -spot'
+  if args.v:
+    cmdline = cmdline + f' -v {min(2,args.v)}'
+  if args.wdba_limit:
+    cmdline = cmdline + ' -wdba'
+  if args.wdba_leading:
+    cmdline = cmdline + ' -wdba2'
   cmdline = cmdline + '; cd ..'
   return cmdline
 
