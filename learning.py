@@ -112,8 +112,8 @@ def getDecomposedCommandline(args):
   return cmdline
 
 def getRollParser(subparsers):
-  ROLL_DFDA_CHOICES = ['periodic', 'recurrent', 'syntactic']
-  ROLL_DFDA_CHOICES_DEFAULT = 'syntactic'
+  ROLL_FDFA_CHOICES = ['periodic', 'recurrent', 'syntactic']
+  ROLL_FDFA_CHOICES_DEFAULT = 'syntactic'
   ROLL_DS_CHOICES = ['table', 'tree']
   ROLL_DS_CHOICES_DEFAULT = 'table'
   ROLL_APPROX_CHOICES = ['over', 'under']
@@ -205,7 +205,7 @@ def getRollParser(subparsers):
                            help='use the asymptotically optimal congruence-based algorithm for inclusion checking')
   roll_parser.add_argument('--dba', action='store_true', 
                            help='transition-based DBA as the learning target')
-  roll_parser.add_argument('--dfda', choices=ROLL_DFDA_CHOICES, default=ROLL_DFDA_CHOICES_DEFAULT,
+  roll_parser.add_argument('--fdfa', choices=ROLL_FDFA_CHOICES, default=ROLL_FDFA_CHOICES_DEFAULT,
                            help='type of FDFA for learning an ω-regular language (default: %(default)s)')
   roll_parser.add_argument('--ds', choices=ROLL_DS_CHOICES, default=ROLL_DS_CHOICES_DEFAULT, 
                            help='type of data structure used for learning (default: %(default)s)')
@@ -269,6 +269,8 @@ def getRollCommandline(args):
       cmdline = cmdline + f' include {getPath(args.aut_first)} {getPath(args.aut_second)}'
     case 'translate':
       cmdline = cmdline + f' translate {args.ltl}'
+      if args.fin:
+        cmdline = cmdline + ' -fin'
     case 'sampling:learn':
       cmdline = cmdline + f' sameq {args.e} {args.d} {getPath(args.aut)}'
     case 'sampling:include':
@@ -292,9 +294,7 @@ def getRollCommandline(args):
   if args.ds:
     cmdline = cmdline + f' -{args.ds}'
   if args.fdfa:
-    cmdline = cmdline + f' -{args.dfda}'
-  if args.fin:
-    cmdline = cmdline + ' -fin'
+    cmdline = cmdline + f' -{args.fdfa}'
   if args.fsim:
     cmdline = cmdline + ' -fsim'
   if args.kb:
