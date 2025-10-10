@@ -1,4 +1,4 @@
-FROM ubuntu@sha256:59a458b76b4e8896031cd559576eac7d6cb53a69b38ba819fb26518536368d86
+FROM ubuntu:24.04
 
 # Installing required packages
 RUN apt-get update \
@@ -17,15 +17,15 @@ WORKDIR /home/learning
 
 USER learning
 
-COPY --chown=learning data data/
 COPY --chown=learning roll roll/
-COPY --chown=learning dfaminer dfaminer/
-COPY --chown=learning decomposed_dfa decomposed_dfa/
-COPY --chown=learning learning.py .
-
 # Compiling ROLL
 RUN cd /home/learning/roll \
 	&& ./build.sh \
 	&& rm -r /home/learning/.m2
+
+COPY --chown=learning data data/
+COPY --chown=learning dfaminer dfaminer/
+COPY --chown=learning decomposed_dfa decomposed_dfa/
+COPY --chown=learning learning.py .
 
 CMD [ "bash" ]
