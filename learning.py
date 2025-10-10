@@ -56,13 +56,13 @@ def getDfaminerCommandline(args):
   if args.upper: 
     cmdline = cmdline + f' --upper {args.upper}'
   if args.sdfa: 
-    cmdline = cmdline + f' --3dfa {args.sdfa}'
+    cmdline = cmdline + ' --3dfa'
   if args.nobfs: 
-    cmdline = cmdline + f' --nobfs {args.nobfs}'
+    cmdline = cmdline + ' --nobfs'
   if args.safety: 
-    cmdline = cmdline + f' --safety {args.safety}'
+    cmdline = cmdline + ' --safety'
   if args.verify: 
-    cmdline = cmdline + f' --verify {args.verify}'
+    cmdline = cmdline + ' --verify'
   cmdline = cmdline + '; cd ..'
   return cmdline
 
@@ -133,7 +133,7 @@ def getRollParser(subparsers):
   roll_input_automata_double_parser.add_argument('--aut1', dest='aut_first', metavar='file', required=True, 
                                          help='the first input automaton, in BA or HOA format')
   roll_input_automata_double_parser.add_argument('--aut2', dest='aut_second', metavar='file', required=True, 
-                                         help='the second input automaton, in BA or HOA format')
+                                         help='the second input automaton, in the same format as the first one')
   
   roll_probability_parser = argparse.ArgumentParser(add_help=False)
   roll_probability_parser.add_argument('-e', metavar='real', required=True, 
