@@ -14,8 +14,8 @@ def getDfaminerParser(subparsers):
   DFAMINER_OUTPUT_FORMAT = ['dot', 'textual']
   DFAMINER_OUTPUT_FORMAT_DEFAULT = 'textual'
 
-  dfaminer_parser = subparsers.add_parser('dfaminer', 
-                                          help='use DFAMiner to synthesize DFAs')
+  dfaminer_parser = subparsers.add_parser('dfa', 
+                                          help='use DFAMiner to synthesize deterministic finite automata')
   # dfaminer options, copy/pasted from dfaminer/dfaminer.py
   dfaminer_parser.add_argument('--file', metavar='path', required=True, 
                                help='path to input sample file')
@@ -72,8 +72,8 @@ def getDecomposedParser(subparsers):
   DECOMPOSED_SOLVER_CHOICES = ['Cadical195', 'Glucose4']
   DECOMPOSED_SOLVER_CHOICES_DEFAULT = 'Cadical195'
 
-  decomposed_parser = subparsers.add_parser('decomposed', 
-                                            help='synthesize decomposed DFAs')
+  decomposed_parser = subparsers.add_parser('ddfa', 
+                                            help='synthesize decomposed deterministic finite automata')
   # decomposed_dfa options, copy/paste/adapted from decomposed_dfa/run_benchmark.py
   decomposed_parser.add_argument('method', choices=DECOMPOSED_METHOD_CHOICES,
                                  default=DECOMPOSED_METHOD_CHOICES_DEFAULT,
@@ -119,7 +119,7 @@ def getRollParser(subparsers):
   ROLL_APPROX_CHOICES = ['over', 'under']
   ROLL_APPROX_CHOICES_DEFAULT = 'under'
 
-  roll_parser = subparsers.add_parser('roll', 
+  roll_parser = subparsers.add_parser('dba', 
                                       help='use ROLL to work with Büchi automata')
   # adapted from the ROLL help
   roll_subparsers = roll_parser.add_subparsers(title='command', dest='command',
@@ -338,21 +338,21 @@ if __name__ == '__main__':
  
   main_parser = argparse.ArgumentParser(description='Learning different types of automata')
   
-  subparsers = main_parser.add_subparsers(title='engine', dest='engine', description="specific engine to be used")
-
-  getDfaminerParser(subparsers)
-
-  getDecomposedParser(subparsers)
+  subparsers = main_parser.add_subparsers(title='automata type', dest='type', description="type of automata to work with")
 
   getRollParser(subparsers)  
   
+  getDecomposedParser(subparsers)
+
+  getDfaminerParser(subparsers)
+
   generalArgs = main_parser.parse_args()
 
-  match generalArgs.engine:
-    case 'dfaminer':
-      cmdline = getDfaminerCommandline(generalArgs)
-    case 'decomposed':
-      cmdline = getDecomposedCommandline(generalArgs)
-    case 'roll':
+  match generalArgs.type:
+    case 'dba':
       cmdline = getRollCommandline(generalArgs)
+    case 'ddfa':
+      cmdline = getDecomposedCommandline(generalArgs)
+    case 'dfa':
+      cmdline = getDfaminerCommandline(generalArgs)
   os.system(cmdline)
