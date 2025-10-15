@@ -342,7 +342,7 @@ def getRTACommandline(args):
 
 if __name__ == '__main__':
  
-  main_parser = argparse.ArgumentParser(description='Learning different types of automata')
+  main_parser = argparse.ArgumentParser(description='Learn different types of automata')
 
   subparsers = main_parser.add_subparsers(title='automata type', dest='type', description="type of automata to work with")
 
