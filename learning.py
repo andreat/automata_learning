@@ -84,7 +84,7 @@ def getDecomposedParser(subparsers):
                                  help="minimum number of DFAs to use")
   decomposed_parser.add_argument("--n-dfas-max", type=int, metavar='int',
                                  help="maximum number of DFAs to use")
-  decomposed_parser.add_argument("--solver-fact", choices=DECOMPOSED_SOLVER_CHOICES, 
+  decomposed_parser.add_argument("--solver", choices=DECOMPOSED_SOLVER_CHOICES, 
                                  default=DECOMPOSED_SOLVER_CHOICES_DEFAULT,
                                  help="SAT solver to use (default: %(default)s)")
   decomposed_parser.add_argument("--optimized", action='store_true',
@@ -104,8 +104,8 @@ def getDecomposedCommandline(args):
     cmdline = cmdline + f' --n-dfas-min {args.n_dfas_min}'
   if args.n_dfas_max:
     cmdline = cmdline + f' --n-dfas-max {args.n_dfas_max}'
-  if args.solver_fact:
-    cmdline = cmdline + f' --solver-fact {args.solver_fact}'
+  if args.solver:
+    cmdline = cmdline + f' --solver-fact {args.solver}'
   if args.optimized:
     cmdline = cmdline + f' --optimized {args.optimized}'
   cmdline = cmdline + '; cd ..'
@@ -122,10 +122,6 @@ def getRollParser(subparsers):
   roll_parser = subparsers.add_parser('dba', 
                                       help='use ROLL to work with Büchi automata')
   # adapted from the ROLL help
-  roll_parser.add_argument('--in', metavar='file', dest="in_files", nargs="+", 
-                           help='the input file(s)')
-  roll_parser.add_argument('--out', type=str, metavar='file', dest="out_files", nargs="+", 
-                           help='save the output into the specified file(s)')
   roll_subparsers = roll_parser.add_subparsers(title='command', dest='command',
                                                help='the ROLL command to use')
   
@@ -147,15 +143,31 @@ def getRollParser(subparsers):
 
   roll_convert_parser = roll_subparsers.add_parser('convert', aliases=['cnv'], 
                                                    help='convert two input automata to the other format')
+  roll_convert_parser.add_argument('--in', metavar='file', dest="in_files", required=True, nargs=2, 
+                                   help='the input automata files, of the same BA or HOA type')
+  roll_convert_parser.add_argument('--out', type=str, metavar='file', dest="out_files", required=True, nargs=2, 
+                                   help='the output automata files, of the same type opposite of the input')
   
   roll_learn_parser = roll_subparsers.add_parser('learn', aliases=['l'], 
                                                  help='use RABIT or the DK package tool as the teacher to learn the automaton')
+  roll_learn_parser.add_argument('--in', metavar='file', dest="in_files", required=True, nargs=1,
+                                 help='the input automaton file, in BA or HOA format')
+  roll_learn_parser.add_argument('--out', type=str, metavar='file', dest="out_files", nargs=1, 
+                                 help='save the output HOA automaton into the specified file')
 
   roll_complement_parser = roll_subparsers.add_parser('complement', aliases=['cmp'], 
                                                       help='use the learning algorithm to complement the input automaton')
+  roll_complement_parser.add_argument('--in', metavar='file', dest="in_files", required=True, nargs=1, 
+                                      help='the input automaton, in BA or HOA format')
+  roll_complement_parser.add_argument('--out', type=str, metavar='file', dest="out_files", nargs=1, 
+                                      help='save the output HOA automaton into the specified file')
   
   roll_include_parser = roll_subparsers.add_parser('include', aliases=['i'], 
                                                    help='use the learning/congruence-based algorithm to test the inclusion between automata')
+  roll_include_parser.add_argument('--in', metavar='file', dest="in_files", required=True, nargs=2, 
+                           help='the input automata files, of the same BA or HOA type')
+  roll_include_parser.add_argument('--out', type=str, metavar='file', dest="out_files", nargs=1, 
+                           help='save the output HOA automaton into the specified file')
   
   roll_translate_parser = roll_subparsers.add_parser('translate', aliases=['t'], 
                                                      help='learn the automaton specified by the input LTL formula')
@@ -163,17 +175,31 @@ def getRollParser(subparsers):
                                      help='the LTL formula to translate')
   roll_translate_parser.add_argument('--fin', action='store_true', 
                                      help='interpret the input LTL formula over finite words')
+  roll_translate_parser.add_argument('--out', type=str, metavar='file', dest="out_files", nargs=1, 
+                           help='save the output HOA automaton into the specified file')
   
   roll_sampling_learn_parser = roll_subparsers.add_parser('sampling:learn', aliases=['s:l'], parents=[roll_probability_parser], 
                                                           help='the teacher uses sampling to check equivalence to learn the automaton')
+  roll_sampling_learn_parser.add_argument('--in', metavar='file', dest="in_files", required=True, nargs=2, 
+                                          help='the input automata files, of the same BA or HOA type')
+  roll_sampling_learn_parser.add_argument('--out', type=str, metavar='file', dest="out_files", nargs=1, 
+                                          help='save the output HOA automaton into the specified file')
 
   roll_sampling_include_parser = roll_subparsers.add_parser('sampling:include', aliases=['s:i'], parents=[roll_probability_parser],
                                                             help='use sampling to disprove inclusion between automata')
   roll_sampling_include_parser.add_argument('-k', type=int, metavar='int', required=True, 
                                             help='the maximum number of visits allowed for a state')
+  roll_sampling_include_parser.add_argument('--in', metavar='file', dest="in_files", required=True, nargs=2, 
+                                            help='the input automata files, of the same BA or HOA type')
+  roll_sampling_include_parser.add_argument('--out', type=str, metavar='file', dest="out_files", nargs=1, 
+                                            help='save the output HOA automaton into the specified file')
 
   roll_congruence_include_parser = roll_subparsers.add_parser('congruence:include', aliases=['c:i'], 
                                                               help='use congruence to prove inclusion between automata')
+  roll_congruence_include_parser.add_argument('--in', metavar='file', dest="in_files", required=True, nargs=2, 
+                                              help='the input automata files, of the same BA or HOA type')
+  roll_congruence_include_parser.add_argument('--out', type=str, metavar='file', dest="out_files", nargs=1, 
+                                              help='save the output HOA automaton into the specified file')
 
   roll_parser.add_argument('--compile', action='store_true', 
                            help='whether to compile ROLL before using it')
@@ -242,39 +268,37 @@ def getRollCommandline(args):
     case 'play':
       cmdline = cmdline + ' play'
     case 'convert':
-      if len(args.in_files) != 2: 
-        argparse.ArgumentParser.error(message='two files must be provided as input')
-      if args.out_files or len(args.out_files) != 2: 
-        argparse.ArgumentParser.error(message='two files must be provided as output')
       cmdline = cmdline + f' convert {getPath(args.in_files[0])} {getPath(args.in_files[1])} -out2 {getPath(args.out_files[0])} {getPath(args.out_files[1])}'
     case 'learn':
-      if len(args.in_files) != 1: 
-        argparse.ArgumentParser.error(message='one file must be provided as input')
       cmdline = cmdline + f' learn {getPath(args.in_files[0])}'
+      if args.out_files:
+        cmdline = cmdline + f' -out {getPath(args.out_files[0])}'
     case 'complement':
-      if len(args.in_files) != 1: 
-        argparse.ArgumentParser.error(message='one file must be provided as input')
       cmdline = cmdline + f' complement {getPath(args.in_files[0])}'      
+      if args.out_files:
+        cmdline = cmdline + f' -out {getPath(args.out_files[0])}'
     case 'include':
-      if len(args.in_files) != 2: 
-        argparse.ArgumentParser.error(message='two files must be provided as input')
       cmdline = cmdline + f' include {getPath(args.in_files[0])} {getPath(args.in_files[1])}'
+      if args.out_files:
+        cmdline = cmdline + f' -out {getPath(args.out_files[0])}'
     case 'translate':
       cmdline = cmdline + f' translate {args.ltl}'
       if args.fin:
         cmdline = cmdline + ' -fin'
+      if args.out_files:
+        cmdline = cmdline + f' -out {getPath(args.out_files[0])}'
     case 'sampling:learn':
-      if len(args.in_files) != 1: 
-        argparse.ArgumentParser.error(message='one file must be provided as input')
       cmdline = cmdline + f' sameq {args.e} {args.d} {getPath(args.in_files[0])}'
+      if args.out_files:
+        cmdline = cmdline + f' -out {getPath(args.out_files[0])}'
     case 'sampling:include':
-      if len(args.in_files) != 2: 
-        argparse.ArgumentParser.error(message='two files must be provided as input')
       cmdline = cmdline + f' include2 {args.e} {args.d} {args.k} {getPath(args.in_files[0])} {getPath(args.in_files[1])}'
+      if args.out_files:
+        cmdline = cmdline + f' -out {getPath(args.out_files[0])}'
     case 'congruence:include':
-      if len(args.in_files) != 2: 
-        argparse.ArgumentParser.error(message='two files must be provided as input')
       cmdline = cmdline + f' include3 {args.in_files[0]} {args.in_files[1]}'
+      if args.out_files:
+        cmdline = cmdline + f' -out {getPath(args.out_files[0])}'
   if args.approx:
     cmdline = cmdline + f' -{args.approx}'
   if args.bs:
