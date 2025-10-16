@@ -17,23 +17,23 @@ def getDfaminerParser(subparsers):
   dfaminer_parser = subparsers.add_parser('dfa',
                                           help='use DFAMiner to synthesize deterministic finite automata')
   # dfaminer options, copy/pasted from dfaminer/dfaminer.py
-  dfaminer_parser.add_argument('--in', metavar='file', dest="in_files", required=True, 
-                         help='the input file')
-  dfaminer_parser.add_argument('--out', type=str, metavar='file', dest="out_files", required=True, 
+  dfaminer_parser.add_argument('-i', '--in', metavar='file', dest='in_files', required=True, 
+                         help='the input file with the positive and negative samples')
+  dfaminer_parser.add_argument('-o', '--out', type=str, metavar='file', dest='out_files', required=True, 
                          help='save the output into the specified file')
-  dfaminer_parser.add_argument('--output-format', type=str.lower, 
+  dfaminer_parser.add_argument('--of', '--output-format', type=str.lower, 
                                choices=DFAMINER_OUTPUT_FORMAT, default=DFAMINER_OUTPUT_FORMAT_DEFAULT,
                                help='the format for the output (default: %(default)s)')
   dfaminer_parser.add_argument('--intermediate', metavar='path', default=None, 
                                help='path to output the intermediate 3DFA')
-  dfaminer_parser.add_argument('--solver', type=str.lower, 
+  dfaminer_parser.add_argument('-s', '--solver', type=str.lower, 
                                choices=DFAMINER_SOLVER_CHOICES, default=DFAMINER_SOLVER_CHOICES_DEFAULT,
                                help='choose the SAT solver (default: %(default)s)')
-  dfaminer_parser.add_argument('--lower', type=int, default=1, 
+  dfaminer_parser.add_argument('-l', '--lower', type=int, default=1, 
                                help='the lower bound for the DFA (default: %(default)s)')
-  dfaminer_parser.add_argument('--upper', type=int, default=sys.maxsize, 
+  dfaminer_parser.add_argument('-u', '--upper', type=int, default=sys.maxsize, 
                                help='the upper bound for the DFA (default: unlimited)')
-  dfaminer_parser.add_argument('--3dfa', action='store_true', dest='sdfa',
+  dfaminer_parser.add_argument('-3', '--3dfa', action='store_true', dest='sdfa',
                                help='use three valued DFA for inference')
   dfaminer_parser.add_argument('--nobfs', action='store_true', 
                                help='disable the constraints for BFS tree')
@@ -75,20 +75,20 @@ def getDecomposedParser(subparsers):
   decomposed_parser = subparsers.add_parser('ddfa', 
                                             help='synthesize decomposed deterministic finite automata')
   # decomposed_dfa options, copy/paste/adapted from decomposed_dfa/run_benchmark.py
-  decomposed_parser.add_argument('--in', metavar='file', dest="in_files", required=True, 
-                                 help='the input file')
-  decomposed_parser.add_argument('method', choices=DECOMPOSED_METHOD_CHOICES,
+  decomposed_parser.add_argument('-i', '--in', metavar='file', dest='in_files', required=True, 
+                                 help='the input file with the positive and negative samples')
+  decomposed_parser.add_argument('-m', '--method', choices=DECOMPOSED_METHOD_CHOICES,
                                  default=DECOMPOSED_METHOD_CHOICES_DEFAULT,
                                  help='the solution method to use (default: %(default)s)')
-  decomposed_parser.add_argument('--n-dfas-min', type=int, metavar='int',
-                                 help="minimum number of DFAs to use")
-  decomposed_parser.add_argument("--n-dfas-max", type=int, metavar='int',
-                                 help="maximum number of DFAs to use")
-  decomposed_parser.add_argument("--solver", choices=DECOMPOSED_SOLVER_CHOICES, 
+  decomposed_parser.add_argument('--n-min', '--n-dfas-min', type=int, metavar='int',
+                                 help='minimum number of DFAs to use')
+  decomposed_parser.add_argument('--n-max', '--n-dfas-max', type=int, metavar='int',
+                                 help='maximum number of DFAs to use')
+  decomposed_parser.add_argument('-s', '--solver', choices=DECOMPOSED_SOLVER_CHOICES, 
                                  default=DECOMPOSED_SOLVER_CHOICES_DEFAULT,
-                                 help="SAT solver to use (default: %(default)s)")
-  decomposed_parser.add_argument("--optimized", action='store_true',
-                                 help="whether to optimize the construction")
+                                 help='SAT solver to use (default: %(default)s)')
+  decomposed_parser.add_argument('--optimized', action='store_true',
+                                 help='whether to optimize the construction')
   return decomposed_parser
   
 def getDecomposedCommandline(args):
@@ -143,30 +143,30 @@ def getRollParser(subparsers):
 
   roll_convert_parser = roll_subparsers.add_parser('convert', aliases=['cnv'], 
                                                    help='convert two input automata to the other format')
-  roll_convert_parser.add_argument('--in', metavar='file', dest="in_files", required=True, nargs=2, 
+  roll_convert_parser.add_argument('-i', '--in', metavar='file', dest='in_files', required=True, nargs=2, 
                                    help='the input automata files, of the same BA or HOA type')
-  roll_convert_parser.add_argument('--out', type=str, metavar='file', dest="out_files", required=True, nargs=2, 
+  roll_convert_parser.add_argument('-o', '--out', type=str, metavar='file', dest='out_files', required=True, nargs=2, 
                                    help='the output automata files, of the same type opposite of the input')
   
   roll_learn_parser = roll_subparsers.add_parser('learn', aliases=['l'], 
                                                  help='use RABIT or the DK package tool as the teacher to learn the automaton')
-  roll_learn_parser.add_argument('--in', metavar='file', dest="in_files", required=True, nargs=1,
+  roll_learn_parser.add_argument('-i', '--in', metavar='file', dest='in_files', required=True, nargs=1,
                                  help='the input automaton file, in BA or HOA format')
-  roll_learn_parser.add_argument('--out', type=str, metavar='file', dest="out_files", nargs=1, 
+  roll_learn_parser.add_argument('-o', '--out', type=str, metavar='file', dest='out_files', nargs=1, 
                                  help='save the output HOA automaton into the specified file')
 
   roll_complement_parser = roll_subparsers.add_parser('complement', aliases=['cmp'], 
                                                       help='use the learning algorithm to complement the input automaton')
-  roll_complement_parser.add_argument('--in', metavar='file', dest="in_files", required=True, nargs=1, 
+  roll_complement_parser.add_argument('-i', '--in', metavar='file', dest='in_files', required=True, nargs=1, 
                                       help='the input automaton, in BA or HOA format')
-  roll_complement_parser.add_argument('--out', type=str, metavar='file', dest="out_files", nargs=1, 
+  roll_complement_parser.add_argument('-o', '--out', type=str, metavar='file', dest='out_files', nargs=1, 
                                       help='save the output HOA automaton into the specified file')
   
   roll_include_parser = roll_subparsers.add_parser('include', aliases=['i'], 
                                                    help='use the learning/congruence-based algorithm to test the inclusion between automata')
-  roll_include_parser.add_argument('--in', metavar='file', dest="in_files", required=True, nargs=2, 
+  roll_include_parser.add_argument('-i', '--in', metavar='file', dest='in_files', required=True, nargs=2, 
                            help='the input automata files, of the same BA or HOA type')
-  roll_include_parser.add_argument('--out', type=str, metavar='file', dest="out_files", nargs=1, 
+  roll_include_parser.add_argument('-o', '--out', type=str, metavar='file', dest='out_files', nargs=1, 
                            help='save the output HOA automaton into the specified file')
   
   roll_translate_parser = roll_subparsers.add_parser('translate', aliases=['t'], 
@@ -175,35 +175,35 @@ def getRollParser(subparsers):
                                      help='the LTL formula to translate')
   roll_translate_parser.add_argument('--fin', action='store_true', 
                                      help='interpret the input LTL formula over finite words')
-  roll_translate_parser.add_argument('--out', type=str, metavar='file', dest="out_files", nargs=1, 
+  roll_translate_parser.add_argument('-o', '--out', type=str, metavar='file', dest='out_files', nargs=1, 
                            help='save the output HOA automaton into the specified file')
   
   roll_sampling_learn_parser = roll_subparsers.add_parser('sampling:learn', aliases=['s:l'], parents=[roll_probability_parser], 
                                                           help='the teacher uses sampling to check equivalence to learn the automaton')
-  roll_sampling_learn_parser.add_argument('--in', metavar='file', dest="in_files", required=True, nargs=2, 
+  roll_sampling_learn_parser.add_argument('-i', '--in', metavar='file', dest='in_files', required=True, nargs=2, 
                                           help='the input automata files, of the same BA or HOA type')
-  roll_sampling_learn_parser.add_argument('--out', type=str, metavar='file', dest="out_files", nargs=1, 
+  roll_sampling_learn_parser.add_argument('-o', '--out', type=str, metavar='file', dest='out_files', nargs=1, 
                                           help='save the output HOA automaton into the specified file')
 
   roll_sampling_include_parser = roll_subparsers.add_parser('sampling:include', aliases=['s:i'], parents=[roll_probability_parser],
                                                             help='use sampling to disprove inclusion between automata')
   roll_sampling_include_parser.add_argument('-k', type=int, metavar='int', required=True, 
                                             help='the maximum number of visits allowed for a state')
-  roll_sampling_include_parser.add_argument('--in', metavar='file', dest="in_files", required=True, nargs=2, 
+  roll_sampling_include_parser.add_argument('-i', '--in', metavar='file', dest='in_files', required=True, nargs=2, 
                                             help='the input automata files, of the same BA or HOA type')
-  roll_sampling_include_parser.add_argument('--out', type=str, metavar='file', dest="out_files", nargs=1, 
+  roll_sampling_include_parser.add_argument('-o', '--out', type=str, metavar='file', dest='out_files', nargs=1, 
                                             help='save the output HOA automaton into the specified file')
 
   roll_congruence_include_parser = roll_subparsers.add_parser('congruence:include', aliases=['c:i'], 
                                                               help='use congruence to prove inclusion between automata')
-  roll_congruence_include_parser.add_argument('--in', metavar='file', dest="in_files", required=True, nargs=2, 
+  roll_congruence_include_parser.add_argument('-i', '--in', metavar='file', dest='in_files', required=True, nargs=2, 
                                               help='the input automata files, of the same BA or HOA type')
-  roll_congruence_include_parser.add_argument('--out', type=str, metavar='file', dest="out_files", nargs=1, 
+  roll_congruence_include_parser.add_argument('-o', '--out', type=str, metavar='file', dest='out_files', nargs=1, 
                                               help='save the output HOA automaton into the specified file')
 
-  roll_parser.add_argument('--compile', action='store_true', 
+  roll_parser.add_argument('-c', '--compile', action='store_true', 
                            help='whether to compile ROLL before using it')
-  roll_parser.add_argument('--approx', choices=ROLL_APPROX_CHOICES, default=ROLL_APPROX_CHOICES_DEFAULT, 
+  roll_parser.add_argument('-a', '--approx', choices=ROLL_APPROX_CHOICES, default=ROLL_APPROX_CHOICES_DEFAULT, 
                            help='type of approximation in BA construction for FDFAs (default: %(default)s)')
   roll_parser.add_argument('--bs', action='store_true', 
                            help='use binary search for finding a suffix in counterexample')
@@ -239,7 +239,7 @@ def getRollParser(subparsers):
                            help='use the Maler-Pnueli algorithm for learning weak DBA language')
   roll_parser.add_argument('--ncsb', action='store_true', 
                            help='use the NCSB algorithm for complementation')
-  roll_parser.add_argument('--p', type=float, metavar='real', 
+  roll_parser.add_argument('-p', '--prob', type=float, metavar='real', 
                            help='probability to terminate during sampling')
   roll_parser.add_argument('--par', action='store_true', 
                            help='RABIT and Spot work in parallel in the complement teacher')
@@ -249,7 +249,7 @@ def getRollParser(subparsers):
                            help='use forward/backward simulation in congruence-based algorithm')
   roll_parser.add_argument('--spot', action='store_true', 
                            help='use Spot for checking inclusion in learning/complementation')
-  roll_parser.add_argument('-v', action='count', default=0, 
+  roll_parser.add_argument('-v', '--verbose', action='count', default=0, 
                            help='increase output verbosity')
   roll_parser.add_argument('--wdba-limit', action='store_true', 
                            help='use weak DBA as the learning target via Limit FDFA')
@@ -357,8 +357,8 @@ def getRollCommandline(args):
 def getRTAParser(subparsers):
   rta_parser = subparsers.add_parser('drta', 
                                      help='synthesize deterministic real time automata')
-  rta_parser.add_argument('--in', metavar='file', dest="in_files", required=True, 
-                          help='the input file')
+  rta_parser.add_argument('-i', '--in', metavar='file', dest='in_files', required=True, 
+                          help='the input file with the positive and negative timed samples')
  
 def getRTACommandline(args):
   cmdline = f'python3 RTA/test_encoding.py {args.in_files}'
@@ -368,7 +368,7 @@ if __name__ == '__main__':
  
   main_parser = argparse.ArgumentParser(description='Learn different types of automata')
 
-  subparsers = main_parser.add_subparsers(title='automata type', dest='type', description="type of automata to work with")
+  subparsers = main_parser.add_subparsers(title='automata type', dest='type', description='type of automata to work with')
 
   getRollParser(subparsers)
   
@@ -390,3 +390,4 @@ if __name__ == '__main__':
     case 'drta':
       cmdline = getRTACommandline(generalArgs)
   os.system(cmdline)
+  
