@@ -80,10 +80,10 @@ def getDecomposedParser(subparsers):
   decomposed_parser.add_argument('-m', '--method', choices=DECOMPOSED_METHOD_CHOICES,
                                  default=DECOMPOSED_METHOD_CHOICES_DEFAULT,
                                  help='the solution method to use (default: %(default)s)')
-  decomposed_parser.add_argument('--n-min', '--n-dfas-min', type=int, metavar='int',
-                                 help='minimum number of DFAs to use')
-  decomposed_parser.add_argument('--n-max', '--n-dfas-max', type=int, metavar='int',
-                                 help='maximum number of DFAs to use')
+  decomposed_parser.add_argument('--n-min', '--n-dfas-min', type=int, metavar='int', default=2,
+                                 help='minimum number of DFAs to use (default: %(default)s)')
+  decomposed_parser.add_argument('--n-max', '--n-dfas-max', type=int, metavar='int', default=sys.maxsize,
+                                 help='maximum number of DFAs to use (default: unlimited)')
   decomposed_parser.add_argument('-s', '--solver', choices=DECOMPOSED_SOLVER_CHOICES, 
                                  default=DECOMPOSED_SOLVER_CHOICES_DEFAULT,
                                  help='SAT solver to use (default: %(default)s)')
@@ -260,7 +260,7 @@ def getRollParser(subparsers):
 def getRollCommandline(args):
   cmdline = 'cd roll;' 
   if args.compile:
-    cmdline = cmdline + ' ./build.sh;'
+    cmdline = cmdline + ' ./build.sh 1>/dev/null 2>&1;'
   cmdline = cmdline + ' java -jar ROLL.jar'
   match args.command:
     case 'test':
@@ -359,9 +359,15 @@ def getRTAParser(subparsers):
                                      help='synthesize deterministic real time automata')
   rta_parser.add_argument('-i', '--in', metavar='file', dest='in_files', required=True, 
                           help='the input file with the positive and negative timed samples')
+  rta_parser.add_argument('-o', '--out', type=str, metavar='file', dest='out_files', 
+                          help='save the output automaton into the specified DOT file')
  
 def getRTACommandline(args):
-  cmdline = f'python3 RTA/test_encoding.py {args.in_files}'
+  cmdline = f'python3 RTA/test_encoding.py {args.in_files} && rm -r RTA/traces_output traces_output tdrta_raw_visualization tdrta_raw_visualization.png tdrta_optimized_visualization.png'
+  if args.out_files:
+    cmdline = cmdline + f' && mv tdrta_optimized_visualization {args.out_files}'
+  else:
+    cmdline = cmdline + ' tdrta_optimized_visualization'
   return cmdline
 
 if __name__ == '__main__':
