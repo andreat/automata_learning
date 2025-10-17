@@ -1,4 +1,0 @@
-[submodule "dfaminer"]
-	path = dfaminer
-	url = https://github.com/liyong31/DFAMiner
-	branch = main
