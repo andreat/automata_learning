@@ -2,7 +2,3 @@
 	path = dfaminer
 	url = https://github.com/liyong31/DFAMiner
 	branch = main
-[submodule "roll"]
-	path = roll
-	url = https://github.com/ISCAS-PMC/roll-library
-	branch = dev
