@@ -23,7 +23,7 @@ git fetch --recurse-submodules
 
 The following instructions are given for a Linux operating system, where we assume Docker is already installed and the user is already configured to use it; 
 on Windows or MacOS, please adapt them accordingly.
-￼
+
 To generate the image, open a terminal, move to the current directory, and run the command
 ```bash
 ./dockerCreateImage.sh
