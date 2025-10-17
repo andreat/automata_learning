@@ -38,7 +38,7 @@ automata_learning   latest            52aa2e68f026   19 seconds ago   1.79GB
 ```
 
 # Sharing data between the Docker container and the host machine
-￼
+
 The tools inside the Docker image, when run in a container, may generate output files.
 To make them available in the host machine, run the automata_learning image via the `dockerRunBind.sh`; this will bind the **data** directory from the host machine to the container.
 The user in the Docker image has the same UID as the user that created the image in the host. 
