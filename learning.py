@@ -82,8 +82,8 @@ def getDecomposedParser(subparsers):
                                  help='the solution method to use (default: %(default)s)')
   decomposed_parser.add_argument('--n-min', '--n-dfas-min', type=int, metavar='int', dest='n_dfas_min', default=2,
                                  help='minimum number of DFAs to use (default: %(default)s)')
-  decomposed_parser.add_argument('--n-max', '--n-dfas-max', type=int, metavar='int', dest='n_dfas_max', default=sys.maxsize,
-                                 help='maximum number of DFAs to use (default: unlimited)')
+  decomposed_parser.add_argument('--n-max', '--n-dfas-max', type=int, metavar='int', dest='n_dfas_max',
+                                 help='maximum number of DFAs to use (default: coincide with actual n-dfas-min value)')
   decomposed_parser.add_argument('-s', '--solver', dest='solver', choices=DECOMPOSED_SOLVER_CHOICES, 
                                  default=DECOMPOSED_SOLVER_CHOICES_DEFAULT,
                                  help='SAT solver to use (default: %(default)s)')
@@ -104,6 +104,8 @@ def getDecomposedCommandline(args):
     cmdline = cmdline + f' --n-dfas-min {args.n_dfas_min}'
   if args.n_dfas_max:
     cmdline = cmdline + f' --n-dfas-max {args.n_dfas_max}'
+  else:
+    cmdline = cmdline + f' --n-dfas-max {args.n_dfas_min}'
   if args.solver:
     cmdline = cmdline + f' --solver-fact {args.solver}'
   if args.optimized:
