@@ -21,17 +21,17 @@ def getDfaminerParser(subparsers):
                          help='the input file with the positive and negative samples')
   dfaminer_parser.add_argument('-o', '--out', type=str, metavar='file', dest='out_files', required=True, 
                          help='save the output into the specified file')
-  dfaminer_parser.add_argument('--of', '--output-format', type=str.lower, 
+  dfaminer_parser.add_argument('--of', '--output-format', type=str.lower, dest='output_format',
                                choices=DFAMINER_OUTPUT_FORMAT, default=DFAMINER_OUTPUT_FORMAT_DEFAULT,
                                help='the format for the output (default: %(default)s)')
   dfaminer_parser.add_argument('--intermediate', metavar='path', default=None, 
                                help='path to output the intermediate 3DFA')
-  dfaminer_parser.add_argument('-s', '--solver', type=str.lower, 
+  dfaminer_parser.add_argument('-s', '--solver', type=str.lower, dest='solver',
                                choices=DFAMINER_SOLVER_CHOICES, default=DFAMINER_SOLVER_CHOICES_DEFAULT,
                                help='choose the SAT solver (default: %(default)s)')
-  dfaminer_parser.add_argument('-l', '--lower', type=int, default=1, 
+  dfaminer_parser.add_argument('-l', '--lower', type=int, dest='lower', default=1, 
                                help='the lower bound for the DFA (default: %(default)s)')
-  dfaminer_parser.add_argument('-u', '--upper', type=int, default=sys.maxsize, 
+  dfaminer_parser.add_argument('-u', '--upper', type=int, dest='upper', default=sys.maxsize, 
                                help='the upper bound for the DFA (default: unlimited)')
   dfaminer_parser.add_argument('-3', '--3dfa', action='store_true', dest='sdfa',
                                help='use three valued DFA for inference')
@@ -80,11 +80,11 @@ def getDecomposedParser(subparsers):
   decomposed_parser.add_argument('-m', '--method', choices=DECOMPOSED_METHOD_CHOICES,
                                  default=DECOMPOSED_METHOD_CHOICES_DEFAULT,
                                  help='the solution method to use (default: %(default)s)')
-  decomposed_parser.add_argument('--n-min', '--n-dfas-min', type=int, metavar='int', default=2,
+  decomposed_parser.add_argument('--n-min', '--n-dfas-min', type=int, metavar='int', dest='n_dfas_min', default=2,
                                  help='minimum number of DFAs to use (default: %(default)s)')
-  decomposed_parser.add_argument('--n-max', '--n-dfas-max', type=int, metavar='int', default=sys.maxsize,
+  decomposed_parser.add_argument('--n-max', '--n-dfas-max', type=int, metavar='int', dest='n_dfas_max', default=sys.maxsize,
                                  help='maximum number of DFAs to use (default: unlimited)')
-  decomposed_parser.add_argument('-s', '--solver', choices=DECOMPOSED_SOLVER_CHOICES, 
+  decomposed_parser.add_argument('-s', '--solver', dest='solver', choices=DECOMPOSED_SOLVER_CHOICES, 
                                  default=DECOMPOSED_SOLVER_CHOICES_DEFAULT,
                                  help='SAT solver to use (default: %(default)s)')
   decomposed_parser.add_argument('--optimized', action='store_true',
@@ -201,9 +201,9 @@ def getRollParser(subparsers):
   roll_congruence_include_parser.add_argument('-o', '--out', type=str, metavar='file', dest='out_files', nargs=1, 
                                               help='save the output HOA automaton into the specified file')
 
-  roll_parser.add_argument('-c', '--compile', action='store_true', 
+  roll_parser.add_argument('-c', '--compile', action='store_true', dest='compile', 
                            help='whether to compile ROLL before using it')
-  roll_parser.add_argument('-a', '--approx', choices=ROLL_APPROX_CHOICES, default=ROLL_APPROX_CHOICES_DEFAULT, 
+  roll_parser.add_argument('-a', '--approx', dest='approx', choices=ROLL_APPROX_CHOICES, default=ROLL_APPROX_CHOICES_DEFAULT, 
                            help='type of approximation in BA construction for FDFAs (default: %(default)s)')
   roll_parser.add_argument('--bs', action='store_true', 
                            help='use binary search for finding a suffix in counterexample')
@@ -239,7 +239,7 @@ def getRollParser(subparsers):
                            help='use the Maler-Pnueli algorithm for learning weak DBA language')
   roll_parser.add_argument('--ncsb', action='store_true', 
                            help='use the NCSB algorithm for complementation')
-  roll_parser.add_argument('-p', '--prob', type=float, metavar='real', 
+  roll_parser.add_argument('-p', '--prob', type=float, metavar='real', dest='prob', 
                            help='probability to terminate during sampling')
   roll_parser.add_argument('--par', action='store_true', 
                            help='RABIT and Spot work in parallel in the complement teacher')
@@ -249,7 +249,7 @@ def getRollParser(subparsers):
                            help='use forward/backward simulation in congruence-based algorithm')
   roll_parser.add_argument('--spot', action='store_true', 
                            help='use Spot for checking inclusion in learning/complementation')
-  roll_parser.add_argument('-v', '--verbose', action='count', default=0, 
+  roll_parser.add_argument('-v', '--verbose', dest='verbose', action='count', default=0, 
                            help='increase output verbosity')
   roll_parser.add_argument('--wdba-limit', action='store_true', 
                            help='use weak DBA as the learning target via Limit FDFA')
@@ -335,8 +335,8 @@ def getRollCommandline(args):
     cmdline = cmdline + ' -mp'
   if args.ncsb:
     cmdline = cmdline + ' -ncsb'
-  if args.p:
-    cmdline = cmdline + f' -p {args.p}'
+  if args.prob:
+    cmdline = cmdline + f' -p {args.prob}'
   if args.par:
     cmdline = cmdline + ' -par'
   if args.rev:
@@ -345,8 +345,8 @@ def getRollCommandline(args):
     cmdline = cmdline + ' -sim'
   if args.spot:
     cmdline = cmdline + ' -spot'
-  if args.v:
-    cmdline = cmdline + f' -v {min(2,args.v)}'
+  if args.verbose:
+    cmdline = cmdline + f' -v {min(2,args.verbose)}'
   if args.wdba_limit:
     cmdline = cmdline + ' -wdba'
   if args.wdba_leading:
