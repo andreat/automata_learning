@@ -14,6 +14,8 @@ import networkx as nx
 import time
 import sys
 import os
+import contextlib
+import io
 
 def generate_tapta_dot_content(tapta, positive_samples, negative_samples):
     """
@@ -152,26 +154,27 @@ def load_samples_from_file(filepath):
     positive_samples = namespace['positive_samples']
     negative_samples = namespace['negative_samples']
     
+    # Minimal output
     print(f"Successfully loaded sample data from {filepath}:")
     print(f"  Positive samples: {len(positive_samples)} traces")
     print(f"  Negative samples: {len(negative_samples)} traces")
     
     return positive_samples, negative_samples
 
-def create_simple_tdrta(positive_samples, negative_samples):
+def create_simple_tdrta(positive_samples, negative_samples, save_files=False, output_dir=None):
     """
     Create TDRTA using given samples
     
     Args:
     positive_samples: List of positive samples
     negative_samples: List of negative samples
+    save_files: Whether to save visualization files
+    output_dir: Output directory for saving files (if None, uses default)
     
     Returns:
     A TDRTA instance
     """
-    print("Creating TDRTA using given samples...")
-
-    # Create TDRTA using build_min_3rta
+    # Create TDRTA using build_min_3rta (allow debug output)
     min_3rta, drta = build_min_3rta(positive_samples, negative_samples)
     
     # Generate unique filename based on sample count
@@ -180,92 +183,86 @@ def create_simple_tdrta(positive_samples, negative_samples):
     pos_count = len(positive_samples)
     neg_count = len(negative_samples)
     
-    # Save Min3RTA visualization
-    min3rta_filename = f"traces_output/min3rta_{pos_count}p{neg_count}n_{timestamp}"
-    print(f"Saving Min3RTA visualization to: {min3rta_filename}")
-    try:
-        min_3rta.visualize_as_graphviz(min3rta_filename)
-        print(f"Min3RTA visualization saved successfully")
-        
-        # Also save DOT file separately
+    # Save Min3RTA visualization (only if requested)
+    if save_files and output_dir:
+        os.makedirs(output_dir, exist_ok=True)
+        min3rta_filename = os.path.join(output_dir, f"min3rta_{pos_count}p{neg_count}n_{timestamp}")
         try:
-            import graphviz
-            dot_content = min_3rta.generate_dot_content()
-            dot_filename = f"{min3rta_filename}.dot"
-            with open(dot_filename, 'w', encoding='utf-8') as f:
-                f.write(dot_content)
-            print(f"Min3RTA DOT file saved to: {dot_filename}")
-        except Exception as dot_e:
-            print(f"Failed to save Min3RTA DOT file: {dot_e}")
+            # Allow debug output from visualization
+            min_3rta.visualize_as_graphviz(min3rta_filename)
             
-    except Exception as e:
-        print(f"Failed to save Min3RTA visualization: {e}")
+            # Also save DOT file separately
+            try:
+                import graphviz
+                dot_content = min_3rta.generate_dot_content()
+                dot_filename = f"{min3rta_filename}.dot"
+                with open(dot_filename, 'w', encoding='utf-8') as f:
+                    f.write(dot_content)
+            except Exception:
+                pass  # Silently ignore errors
+                
+        except Exception:
+            pass  # Silently ignore errors
     
-    # Save original TAPTA visualization if available
-    try:
-        from tAPTA import BuildTimedAPTA
-        from drawFig import visualize_tapta
-        
-        print("Building original TAPTA for visualization...")
-        tapta = BuildTimedAPTA(positive_samples, negative_samples)
-        
-        tapta_filename = f"traces_output/original_tapta_{pos_count}p{neg_count}n_{timestamp}"
-        print(f"Saving original TAPTA visualization to: {tapta_filename}")
-        
-        # Try to visualize TAPTA with Unicode error handling
+    # Save original TAPTA visualization if available (only if requested)
+    if save_files and output_dir:
         try:
-            visualize_tapta(tapta, positive_samples, negative_samples, tapta_filename)
-            print(f"Original TAPTA visualization saved successfully")
+            from tAPTA import BuildTimedAPTA
+            from drawFig import visualize_tapta
             
-            # Also try to save TAPTA DOT file
+            # Allow debug output
+            tapta = BuildTimedAPTA(positive_samples, negative_samples)
+            
+            tapta_filename = os.path.join(output_dir, f"original_tapta_{pos_count}p{neg_count}n_{timestamp}")
+            
+            # Try to visualize TAPTA with Unicode error handling
             try:
-                tapta_dot_content = generate_tapta_dot_content(tapta, positive_samples, negative_samples)
-                tapta_dot_filename = f"{tapta_filename}.dot"
-                with open(tapta_dot_filename, 'w', encoding='utf-8') as f:
-                    f.write(tapta_dot_content)
-                print(f"TAPTA DOT file saved to: {tapta_dot_filename}")
-            except Exception as dot_e:
-                print(f"Failed to save TAPTA DOT file: {dot_e}")
+                visualize_tapta(tapta, positive_samples, negative_samples, tapta_filename)
                 
-        except UnicodeEncodeError as ue:
-            print(f"Unicode encoding error in TAPTA visualization: {ue}")
-            # Try alternative approach: save without problematic Unicode characters
-            print("Attempting to save TAPTA with basic ASCII mode...")
-            try:
-                # Use matplotlib directly with basic settings
-                import matplotlib.pyplot as plt
-                plt.figure(figsize=(12, 8))
-                
-                # Try to get TAPTA state count, fallback to generic message
-                try:
-                    state_count = len(tapta.states) if hasattr(tapta, 'states') else len(tapta.nodes) if hasattr(tapta, 'nodes') else "unknown"
-                    state_info = f"TAPTA with {state_count} states"
-                except:
-                    state_info = "TAPTA automaton"
-                
-                plt.text(0.5, 0.5, f"{state_info}\n(Unicode visualization failed)", 
-                        ha='center', va='center', fontsize=14)
-                plt.title(f"Original TAPTA - {pos_count} positive, {neg_count} negative samples")
-                plt.axis('off')  # Remove axes
-                plt.savefig(f"{tapta_filename}.png", dpi=300, bbox_inches='tight')
-                plt.close()
-                print(f"Basic TAPTA placeholder saved to: {tapta_filename}.png")
-                
-                # Still try to generate DOT file even if visualization failed
+                # Also try to save TAPTA DOT file
                 try:
                     tapta_dot_content = generate_tapta_dot_content(tapta, positive_samples, negative_samples)
                     tapta_dot_filename = f"{tapta_filename}.dot"
                     with open(tapta_dot_filename, 'w', encoding='utf-8') as f:
                         f.write(tapta_dot_content)
-                    print(f"TAPTA DOT file saved to: {tapta_dot_filename}")
-                except Exception as dot_e:
-                    print(f"Failed to save TAPTA DOT file: {dot_e}")
+                except Exception:
+                    pass  # Silently ignore errors
                     
-            except Exception as backup_e:
-                print(f"Backup TAPTA visualization also failed: {backup_e}")
-                
-    except Exception as e:
-        print(f"Failed to build or save original TAPTA visualization: {e}")
+            except UnicodeEncodeError:
+                # Try alternative approach: save without problematic Unicode characters
+                try:
+                    # Use matplotlib directly with basic settings
+                    import matplotlib.pyplot as plt
+                    plt.figure(figsize=(12, 8))
+                    
+                    # Try to get TAPTA state count, fallback to generic message
+                    try:
+                        state_count = len(tapta.states) if hasattr(tapta, 'states') else len(tapta.nodes) if hasattr(tapta, 'nodes') else "unknown"
+                        state_info = f"TAPTA with {state_count} states"
+                    except:
+                        state_info = "TAPTA automaton"
+                    
+                    plt.text(0.5, 0.5, f"{state_info}\n(Unicode visualization failed)", 
+                            ha='center', va='center', fontsize=14)
+                    plt.title(f"Original TAPTA")
+                    plt.axis('off')
+                    plt.savefig(f"{tapta_filename}.png", dpi=300, bbox_inches='tight')
+                    plt.close()
+                    
+                    # Still try to generate DOT file even if visualization failed
+                    try:
+                        tapta_dot_content = generate_tapta_dot_content(tapta, positive_samples, negative_samples)
+                        tapta_dot_filename = f"{tapta_filename}.dot"
+                        with open(tapta_dot_filename, 'w', encoding='utf-8') as f:
+                            f.write(tapta_dot_content)
+                    except Exception:
+                        pass  # Silently ignore errors
+                        
+                except Exception:
+                    pass  # Silently ignore errors
+                    
+        except Exception:
+            pass  # Silently ignore errors
     
     # Print TDRTA information
     #print("\nCreated TDRTA information:")
@@ -282,7 +279,7 @@ def create_simple_tdrta(positive_samples, negative_samples):
     
     return drta
 
-def test_encoding(drta, positive_samples, negative_samples):
+def test_encoding(drta, positive_samples, negative_samples, save_files=False, output_dir=None):
     """
     Test SMT encoding of TDRTA
     
@@ -290,6 +287,8 @@ def test_encoding(drta, positive_samples, negative_samples):
     drta: TDRTA instance to encode
     positive_samples: List of positive samples
     negative_samples: List of negative samples
+    save_files: Whether to save visualization files
+    output_dir: Output directory for saving files (if None, uses default)
     """
     #print("\nStarting Encoding functionality test...")
     
@@ -302,64 +301,38 @@ def test_encoding(drta, positive_samples, negative_samples):
     max_sizes = 100  # Set maximum state count limit to avoid infinite loop
     
     while sizes <= max_sizes:
-        print(f"\nTrying to solve with {sizes} states...")
+        #print(f"\nTrying to solve with {sizes} states...")
         
-        # Create encoder instance
+        # Create encoder instance (allow debug output)
         encoding = Encoding(drta, sizes, positive_samples=positive_samples)
         
         # Record solver start time
         solver_start_time = time.time()
         
-        # Generate and solve constraints
+        # Generate and solve constraints (allow debug output)
         result, model = encoding.generate_clauses()
         
-#        # Export SMT-LIB format for debugging
-#        import datetime
-#        timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-#        smt_lib_filename = f"smt_problem_{sizes}states_{timestamp}.smt2"
-#        print(f"Exporting SMT-LIB format to: {smt_lib_filename}")
-#        try:
-#            # Create a temporary Solver to export SMT-LIB format
-#            temp_solver = z3.Solver()
-#            
-#            # Add all assertions from the Optimize solver to the temporary solver
-#            assertions = encoding.solver.assertions()
-#            for assertion in assertions:
-#                temp_solver.add(assertion)
-#            
-#            # Export to SMT-LIB format with metadata
-#            with open(smt_lib_filename, 'w', encoding='utf-8') as f:
- #               f.write(f"; Generated at: {datetime.datetime.now()}\n")
- #               f.write(f"; States: {sizes}\n")
- #               f.write(f"; Total assertions: {len(assertions)}\n")
- #               f.write(f"; Z3 version: {z3.get_version_string()}\n")
- #               f.write("\n")
- #               f.write(temp_solver.to_smt2())
- #           print(f"SMT-LIB file saved successfully with {len(assertions)} assertions")
- #       except Exception as e:
- #           print(f"Failed to export SMT-LIB file: {e}")
-        
-        # Output constraint count information
-        print(f"Hard constraint count: {len(encoding.hard_constraints)}")
-        print(f"Soft constraint count: {len(encoding.soft_constraints)}")
-        print(f"Total constraint count: {len(encoding.hard_constraints) + len(encoding.soft_constraints)}")
-        print(f"Total variable count: {len(encoding.variables)}")
+        # Output constraint count information (minimal)
+        #print(f"Hard constraint count: {len(encoding.hard_constraints)}")
+        #print(f"Soft constraint count: {len(encoding.soft_constraints)}")
+        #print(f"Total constraint count: {len(encoding.hard_constraints) + len(encoding.soft_constraints)}")
+        #print(f"Total variable count: {len(encoding.variables)}")
         
         # Record solver end time
         solver_end_time = time.time()
         solver_duration = solver_end_time - solver_start_time
         total_solver_time += solver_duration
         
-        print(f"Solving time: {solver_duration:.3f} seconds")
+        #print(f"Solving time: {solver_duration:.3f} seconds")
         
         # Analyze results
         if result == z3.sat:
-            print(f"\n=== Solving successful! Found solution with {sizes} states:")
+            #print(f"\n=== Solving successful! Found solution with {sizes} states:")
             successful_sizes = sizes
             
-            # Output complete model (only True values)
-            print("\n=== Complete SMT Model (True values only) ===")
-            print(f"Total variable count: {len(encoding.variables)}")
+            # Output complete model (only True values) - disabled
+            #print("\n=== Complete SMT Model (True values only) ===")
+            #print(f"Total variable count: {len(encoding.variables)}")
             
             # Count True values
             true_count = 0
@@ -367,11 +340,11 @@ def test_encoding(drta, positive_samples, negative_samples):
                 if model[var] is not None and z3.is_true(model[var]):
                     true_count += 1
             
-            print(f"True variable count: {true_count}")
-            print("\nTrue variable assignments:")
-            for var_name, var in sorted(encoding.variables.items()):
-                if model[var] is not None and z3.is_true(model[var]):
-                    print(f"  {var_name} = True")
+            #print(f"True variable count: {true_count}")
+            #print("\nTrue variable assignments:")
+            #for var_name, var in sorted(encoding.variables.items()):
+            #    if model[var] is not None and z3.is_true(model[var]):
+            #        print(f"  {var_name} = True")
             
             # Output all variable values
             #print("\n=== All variable values ===")
@@ -402,7 +375,7 @@ def test_encoding(drta, positive_samples, negative_samples):
                 else:
                     variable_groups['other'].append(var_info)
             
-            print("\n3. Transition relation variables:")
+            #print("\n3. Transition relation variables:")
             true_transitions = []
             false_transitions = []
             for var_info in sorted(variable_groups['trans']):
@@ -411,13 +384,13 @@ def test_encoding(drta, positive_samples, negative_samples):
                 else:
                     false_transitions.append(var_info)
             
-            # Debug: Specifically output trans_0_[5, ∞) transitions from state 0
-            print("\nDebug: trans_1 transitions from state 0:")
-            for var_info in sorted(variable_groups['trans']):
-                if "trans_5_" in var_info:
-                    print(f"     {var_info}")
+            # Debug: Specifically output trans_0_[5, ∞) transitions from state 0 - disabled
+            #print("\nDebug: trans_1 transitions from state 0:")
+            #for var_info in sorted(variable_groups['trans']):
+            #    if "trans_5_" in var_info:
+            #        print(f"     {var_info}")
             
-            print("\n4. Trace-related variables:")
+            #print("\n4. Trace-related variables:")
             true_traces = []
             false_traces = []
             for var_info in sorted(variable_groups['trace']):
@@ -426,20 +399,20 @@ def test_encoding(drta, positive_samples, negative_samples):
                 else:
                     false_traces.append(var_info)
             
-            print(f"   Active trace variables ({len(true_traces)} count):")
-            for var_info in true_traces:
-                print(f"     {var_info}")
+            #print(f"   Active trace variables ({len(true_traces)} count):")
+            #for var_info in true_traces:
+            #    print(f"     {var_info}")
             
-            print(f"   Inactive trace variables ({len(false_traces)} count):")
-            for var_info in false_traces[:10]:  # Only show first 10
-                print(f"     {var_info}")
-            if len(false_traces) > 10:
-                print(f"     ... {len(false_traces) - 10} more inactive trace variables")
+            #print(f"   Inactive trace variables ({len(false_traces)} count):")
+            #for var_info in false_traces[:10]:  # Only show first 10
+            #    print(f"     {var_info}")
+            #if len(false_traces) > 10:
+            #    print(f"     ... {len(false_traces) - 10} more inactive trace variables")
             
-            # Statistics summary
-            print(f"\n=== Variable statistics summary ===")
-            print(f"Transition relation variables: {len(variable_groups['trans'])} (active: {len(true_transitions)}, inactive: {len(false_transitions)})")
-            print(f"Trace-related variables: {len(variable_groups['trace'])} (active: {len(true_traces)}, inactive: {len(false_traces)})")
+            # Statistics summary - disabled
+            #print(f"\n=== Variable statistics summary ===")
+            #print(f"Transition relation variables: {len(variable_groups['trans'])} (active: {len(true_transitions)}, inactive: {len(false_transitions)})")
+            #print(f"Trace-related variables: {len(variable_groups['trace'])} (active: {len(true_traces)}, inactive: {len(false_traces)})")
             
             # Analyze node color assignments
             for node_id in drta.nodes:
@@ -467,8 +440,8 @@ def test_encoding(drta, positive_samples, negative_samples):
                 if var_name.startswith("trans_") and z3.is_true(model[var]):
                     transitions.append(var_name)
             
-            # Output all edges before optimization
-            print("\n=== All Edges Before Optimization ===")
+            # Output all edges before optimization - disabled
+            #print("\n=== All Edges Before Optimization ===")
             edge_count_raw = 0
             raw_transitions_by_source = {}
             
@@ -501,113 +474,39 @@ def test_encoding(drta, positive_samples, negative_samples):
                         'trans': trans
                     })
             
-            # Output original transition relations
-            for source_state in sorted(raw_transitions_by_source.keys()):
-                print(f"\nFrom state q{source_state}:")
-                
-                for trans_info in raw_transitions_by_source[source_state]:
-                    edge_count_raw += 1
-                    print(f"  Edge {edge_count_raw}: q{source_state} --{trans_info['symbol']}/{trans_info['region_str']}--> q{trans_info['color_to']}")
+            # Output original transition relations - disabled
+            #for source_state in sorted(raw_transitions_by_source.keys()):
+            #    print(f"\nFrom state q{source_state}:")
+            #    
+            #    for trans_info in raw_transitions_by_source[source_state]:
+            #        edge_count_raw += 1
+            #        print(f"  Edge {edge_count_raw}: q{source_state} --{trans_info['symbol']}/{trans_info['region_str']}--> q{trans_info['color_to']}")
             
-            print(f"\nTotal edges before optimization: {edge_count_raw}")
-            print("-" * 80)
+            #print(f"\nTotal edges before optimization: {edge_count_raw}")
+            #print("-" * 80)
             
-            # Visualize raw transition relations before optimization
-            visualize_raw_transitions(transitions, accepting_colors, drta.alphabet, "tdrta_raw_visualization")
+            # Visualize raw transition relations before optimization (only if requested)
+            if save_files and output_dir:
+                raw_output_file = os.path.join(output_dir, "tdrta_raw_visualization")
+                visualize_raw_transitions(transitions, accepting_colors, drta.alphabet, raw_output_file, save_files=save_files)
             
             # Optimize transition relations
             optimized_transitions = optimize_transitions_new(transitions)
             
-            # Summarize optimization results
-            print("\nOptimized automaton scale:")
-            state_count = sizes
-            transition_count = 0
+            # Visualize optimized transition relations (only if requested)
+            if save_files and output_dir:
+                optimized_output_file = os.path.join(output_dir, "tdrta_optimized_visualization")
+                visualize_transitions_with_graphviz(optimized_transitions, accepting_colors, optimized_output_file, drta.alphabet, save_files=save_files)
             
-            for (color_from, symbol), target_regions in optimized_transitions.items():
-                for color_to, regions in target_regions.items():
-                    transition_count += len(regions)
-            
-            print(f"State count: {state_count}")
-            print(f"Transition count: {transition_count}")
-            
-            # Create and output optimized automaton description
-            optimized_automaton = {
-                "states": list(range(sizes)),
-                "accepting": accepting_colors,
-                "transitions": optimized_transitions
-            }
-            
-            print("\nOptimized automaton description:")
-            print(f"State set: {optimized_automaton['states']}")
-            print(f"Accepting states: {optimized_automaton['accepting']}")
-            
-            # Calculate number of edges after optimization
-            edge_count = 0
-            for (color_from, symbol), target_regions in optimized_transitions.items():
-                for color_to, regions in target_regions.items():
-                    edge_count += len(regions)
-            
-            print(f"\nTotal edges after optimization: {edge_count}")
-            print("Transition function: see above detailed edge list")
-            
-            # Output complete transition structure to console
-            print("\n" + "="*80)
-            print("=== COMPLETE OPTIMIZED TRANSITION STRUCTURE ===")
-            print("="*80)
-            
-            # Output automaton basic info
-            print(f"States: {list(range(sizes))}")
-            print(f"Alphabet: {list(drta.alphabet.keys()) if drta.alphabet else 'Unknown'}")
-            print(f"Initial state: q0")
-            print(f"Accepting states: {['q' + str(s) for s in accepting_colors]}")
-            
-            # Output transition function in structured format
-            print(f"\nTransition Function δ:")
-            print("-" * 80)
-            
-            # Group transitions by source state for better readability
-            transitions_by_source = {}
-            for (color_from, symbol), target_regions in sorted(optimized_transitions.items()):
-                if color_from not in transitions_by_source:
-                    transitions_by_source[color_from] = {}
-                transitions_by_source[color_from][symbol] = target_regions
-            
-            for source_state in sorted(transitions_by_source.keys()):
-                print(f"\nFrom state q{source_state}:")
-                
-                for symbol, target_regions in sorted(transitions_by_source[source_state].items()):
-                    # Convert symbol ID to symbol name
-                    symbol_name = symbol
-                    if drta.alphabet is not None:
-                        for sym, sym_id in drta.alphabet.items():
-                            if str(sym_id) == str(symbol):
-                                symbol_name = sym
-                                break
-                    
-                    print(f"  On symbol '{symbol_name}':")
-                    
-                    for color_to, regions in sorted(target_regions.items()):
-                        for region in regions:
-                            region_str = format_region(region)
-                            print(f"    {region_str} → q{color_to}")
-            
-            print("-" * 80)
-            print(f"Total transitions: {edge_count} edges")
-            print("="*80)
-            
-            # Visualize optimized transition relations
-            print("\nGenerating optimized TDRTA visualization...")
-            visualize_transitions_with_graphviz(optimized_transitions, accepting_colors, "tdrta_optimized_visualization", drta.alphabet)
-            
-            # Verify generated DRTA
-            print("\n=== DRTA verification ===")
+            # Verify generated DRTA (only output if errors)
             verify_drta_correctness(optimized_transitions, accepting_colors, positive_samples, negative_samples, drta.alphabet)
             break # Exit loop after finding solution
         else:
-            print(f"\nSolving failed, cannot find solution satisfying constraints: {result}")
+            #print(f"\nSolving failed, cannot find solution satisfying constraints: {result}")
             sizes += 1 # Increase state count and continue trying
     else:
-        print(f"\nTried maximum state count {max_sizes} times, still no solution found.")
+        #print(f"\nTried maximum state count {max_sizes} times, still no solution found.")
+        pass
     
     # Return time statistics
     return {
@@ -631,7 +530,7 @@ def verify_drta_correctness(optimized_transitions, accepting_colors, positive_sa
     Returns:
     Verification result statistics
     """
-    print("Starting DRTA correctness verification...")
+    #print("Starting DRTA correctness verification...")
     
     # Statistics for verification results
     positive_correct = 0
@@ -659,28 +558,19 @@ def verify_drta_correctness(optimized_transitions, accepting_colors, positive_sa
         else:
             print(f"  Sample {i+1}: {sample} -> accepted X (path: {result['path']}, error: should be rejected)")
     
-    # Output verification statistics
-    print("\n=== Verification result statistics ===")
-    if positive_total > 0:
-        print(f"Positive samples: {positive_correct}/{positive_total} correct ({100*positive_correct/positive_total:.1f}%)")
-    else:
-        print(f"Positive samples: 0/0 correct (N/A - no positive samples)")
-    
-    if negative_total > 0:
-        print(f"Negative samples: {negative_correct}/{negative_total} correct ({100*negative_correct/negative_total:.1f}%)")
-    else:
-        print(f"Negative samples: 0/0 correct (N/A - no negative samples)")
-    
+    # Output verification statistics - minimal output
     total_correct = positive_correct + negative_correct
     total_samples = positive_total + negative_total
-    if total_samples > 0:
-        print(f"Overall: {total_correct}/{total_samples} correct ({100*total_correct/total_samples:.1f}%)")
-    else:
-        print("Overall: No samples to verify")
     
-    if total_correct == total_samples:
-        print("=== All samples verified! Generated DRTA is completely correct.")
-    else:
+    # Only print if there are errors
+    if total_correct != total_samples:
+        print("\n=== Verification result statistics ===")
+        if positive_total > 0:
+            print(f"Positive samples: {positive_correct}/{positive_total} correct ({100*positive_correct/positive_total:.1f}%)")
+        if negative_total > 0:
+            print(f"Negative samples: {negative_correct}/{negative_total} correct ({100*negative_correct/negative_total:.1f}%)")
+        if total_samples > 0:
+            print(f"Overall: {total_correct}/{total_samples} correct ({100*total_correct/total_samples:.1f}%)")
         print("=== Some samples failed verification, generated DRTA needs improvement.")
     
     return {
@@ -814,7 +704,7 @@ def optimize_transitions_new(transitions):
     Args:
     transitions: List of transition variable names
     """
-    print("\nOptimizing transition relations:")
+    #print("\nOptimizing transition relations:")
     
     # Parse transition variables
     parsed_transitions = []
@@ -852,7 +742,7 @@ def optimize_transitions_new(transitions):
     
     # Process each group
     for (color_from, symbol), trans_group in transitions_by_source.items():
-        print(f"\nTransitions from color{color_from} through symbol{symbol}:")
+        #print(f"\nTransitions from color{color_from} through symbol{symbol}:")
         
         # Print original transitions
         # for trans in trans_group:
@@ -887,13 +777,13 @@ def optimize_transitions_new(transitions):
             # Create region extended to [0, ∞) or (0, ∞)
             extended_region = (0, float('inf'), zero_closed, False)
             bracket_type = "[0, ∞)" if zero_closed else "(0, ∞)"
-            print(f"  Rule 2: Single target color, extend region to {bracket_type}: {format_region(extended_region)}")
+            #print(f"  Rule 2: Single target color, extend region to {bracket_type}: {format_region(extended_region)}")
             
             # Save result
             optimized_regions = {color_to: [extended_region]}
         else:
             # Rule 3: Use solver to find optimal merging scheme
-            print("  Rule 3: Use solver to find optimal merging scheme")
+            #print("  Rule 3: Use solver to find optimal merging scheme")
             
             # First sort regions for each target color
             for color_to in by_target:
@@ -1499,7 +1389,7 @@ def format_region(region):
 
 
 
-def visualize_transitions_with_graphviz(optimized_transitions, accepting_colors, output_file="tdrta_visualization", alphabet=None):
+def visualize_transitions_with_graphviz(optimized_transitions, accepting_colors, output_file="tdrta_visualization", alphabet=None, save_files=False):
     """
     Visualize optimized transition relations using Graphviz
     
@@ -1508,14 +1398,17 @@ def visualize_transitions_with_graphviz(optimized_transitions, accepting_colors,
     accepting_colors: List of accepting colors
     output_file: Output filename (without extension)
     alphabet: Alphabet mapping for converting numbers to symbols
+    save_files: Whether to save files (default: False)
     
     Returns:
     None, directly generates image file
     """
+    if not save_files:
+        return
+    
     try:
         import graphviz
     except ImportError:
-        #print("Please install graphviz library first: pip install graphviz")
         return
     
     # Create directed graph
@@ -1573,20 +1466,17 @@ def visualize_transitions_with_graphviz(optimized_transitions, accepting_colors,
             # Add edge
             dot.edge(f'q{color_from}', f'q{color_to}', label=edge_label, fontname='SimHei')
     
-    # Render image
+    # Render image (without viewing)
     try:
-        dot.render(output_file, view=True)
-        #print(f"Visualization image saved to {output_file}.png")
+        dot.render(output_file, view=False)
     except Exception as e:
-        #print(f"Error generating image: {e}")
         # Try to save as DOT file
         try:
             dot.save(f"{output_file}.dot")
-            #print(f"Unable to render image, saved DOT file to {output_file}.dot")
         except:
-            print("Unable to save DOT file")
+            pass  # Silently ignore errors
 
-def visualize_raw_transitions(transitions, accepting_colors, alphabet, output_file="tdrta_raw_visualization"):
+def visualize_raw_transitions(transitions, accepting_colors, alphabet, output_file="tdrta_raw_visualization", save_files=False):
     """
     Visualize raw transition relations before optimization using Graphviz
     
@@ -1595,14 +1485,17 @@ def visualize_raw_transitions(transitions, accepting_colors, alphabet, output_fi
     accepting_colors: List of accepting colors
     alphabet: Alphabet mapping for converting numbers to symbols
     output_file: Output filename (without extension)
+    save_files: Whether to save files (default: False)
     
     Returns:
     None, directly generates image file
     """
+    if not save_files:
+        return
+    
     try:
         import graphviz
     except ImportError:
-        #print("Please install graphviz library first: pip install graphviz")
         return
     
     # Create directed graph
@@ -1674,31 +1567,41 @@ def visualize_raw_transitions(transitions, accepting_colors, alphabet, output_fi
         combined_label = "\n".join(labels)
         dot.edge(f'q{from_state}', f'q{to_state}', label=combined_label, fontname='SimHei')
     
-    # Render image
+    # Render image (without viewing)
     try:
-        dot.render(output_file, view=True)
-        #print(f"Raw transition relations visualization image saved to {output_file}.png")
+        dot.render(output_file, view=False)
     except Exception as e:
-        #print(f"Error generating raw transition relations image: {e}")
         # Try to save as DOT file
         try:
             dot.save(f"{output_file}.dot")
-            #print(f"Unable to render image, saved DOT file to {output_file}.dot")
         except:
-            print("Unable to save DOT file")
+            pass  # Silently ignore errors
 
 if __name__ == "__main__":
     # Process command line arguments
     if len(sys.argv) < 2:
-        print("Usage: python test_encoding.py <traces_file>")
+        print("Usage: python test_encoding.py <traces_file> [--save-files]")
         print("Example: python test_encoding.py traces_output/traces_20.py")
+        print("         python test_encoding.py traces_output/traces_20.py --save-files")
         sys.exit(1)
     
     traces_file = sys.argv[1]
+    save_files = "--save-files" in sys.argv
     
     # Record program start time
     program_start_time = time.time()
     
+    # Determine output directory based on input filename
+    output_dir = None
+    if save_files:
+        # Get base filename without extension (e.g., "4_5_5-5" from "4_5_5-5.py")
+        base_name = os.path.splitext(os.path.basename(traces_file))[0]
+        # Create output directory in traces_output
+        output_dir = os.path.join("traces_output", base_name)
+        # Create directory if it doesn't exist
+        os.makedirs(output_dir, exist_ok=True)
+    
+    # Output information
     print("=== TDRTA SMT Encoding Test Program ===")
     print(f"Program start time: {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(program_start_time))}")
     print(f"Input file: {traces_file}")
@@ -1714,7 +1617,7 @@ if __name__ == "__main__":
     # Create simple TDRTA
     print("\n2. Creating TDRTA...")
     drta_start_time = time.time()
-    drta = create_simple_tdrta(positive_samples, negative_samples)
+    drta = create_simple_tdrta(positive_samples, negative_samples, save_files=save_files, output_dir=output_dir)
     drta_end_time = time.time()
     drta_creation_time = drta_end_time - drta_start_time
     print(f"TDRTA creation time: {drta_creation_time:.3f} seconds")
@@ -1722,7 +1625,7 @@ if __name__ == "__main__":
     # Test encoding functionality
     print("\n3. Starting SMT encoding and solving...")
     encoding_start_time = time.time()
-    time_stats = test_encoding(drta, positive_samples, negative_samples)
+    time_stats = test_encoding(drta, positive_samples, negative_samples, save_files=save_files, output_dir=output_dir)
     encoding_end_time = time.time()
     encoding_total_time = encoding_end_time - encoding_start_time
     

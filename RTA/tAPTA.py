@@ -1,216 +1,216 @@
 class Region:
-    """表示时间区域的类，可以是单点[t,t]或区间(t1,t2)"""
+    """Class representing time region, can be a point [t,t] or interval (t1,t2)"""
     def __init__(self, lower, upper, lower_inclusive=True, upper_inclusive=False):
-        # 下界值
+        # Lower bound value
         self.lower = lower
-        # 上界值
+        # Upper bound value
         self.upper = upper
-        # 下界是否包含（闭区间）
+        # Whether lower bound is included (closed interval)
         self.lower_inclusive = lower_inclusive
-        # 上界是否包含（闭区间）
+        # Whether upper bound is included (closed interval)
         self.upper_inclusive = upper_inclusive
     
     def contains(self, value):
-        """检查该区域是否包含给定值"""
-        # 检查值是否大于等于下界（闭区间）或严格大于下界（开区间）
+        """Check if region contains given value"""
+        # Check if value is greater than or equal to lower bound (closed) or strictly greater than lower bound (open)
         if self.lower_inclusive:
             lower_check = value >= self.lower
         else:
             lower_check = value > self.lower
         
-        # 检查值是否小于等于上界（闭区间）或严格小于上界（开区间）
+        # Check if value is less than or equal to upper bound (closed) or strictly less than upper bound (open)
         if self.upper_inclusive:
             upper_check = value <= self.upper
         else:
             upper_check = value < self.upper
         
-        # 只有同时满足下界和上界条件时，返回True
+        # Only return True when both lower and upper conditions are satisfied
         return lower_check and upper_check
     
     def __str__(self):
-        # 字符串表示，根据包含关系显示为[x,y]、(x,y)、[x,y)或(x,y]
+        # String representation, display as [x,y], (x,y), [x,y) or (x,y] based on inclusion
         left = '[' if self.lower_inclusive else '('
         right = ']' if self.upper_inclusive else ')'
-        # 如果上界是无穷大，使用∞符号
+        # If upper bound is infinity, use ∞ symbol
         upper_str = str(self.upper) if self.upper != float('inf') else '∞'
         return f"{left}{self.lower}, {upper_str}{right}"
     
     def __eq__(self, other):
-        # 判断两个区域是否相等
+        # Check if two regions are equal
         if not isinstance(other, Region):
             return False
-        # 比较所有属性是否完全相同
+        # Compare all attributes are identical
         return (self.lower == other.lower and 
                 self.upper == other.upper and 
                 self.lower_inclusive == other.lower_inclusive and 
                 self.upper_inclusive == other.upper_inclusive)
     
     def __hash__(self):
-        # 生成哈希值，用于作为字典键或集合元素
+        # Generate hash value for use as dictionary key or set element
         return hash((self.lower, self.upper, self.lower_inclusive, self.upper_inclusive))
 
 
 class State:
-    """TAPTA中的状态"""
+    """State in TAPTA"""
     def __init__(self, state_id):
-        # 状态的唯一标识符
+        # Unique identifier for state
         self.id = state_id
-        # 是否为接受状态（默认为False）
+        # Whether it is accepting state (default: False)
         self.is_accepting = False
-        # 是否为拒绝状态（默认为False）
+        # Whether it is rejecting state (default: False)
         self.is_rejecting = False
-        # 状态转换字典，键为(符号, 区域)对，值为目标状态
+        # State transition dictionary, key is (symbol, region) pair, value is target state
         self.transitions = {}  # {(symbol, region): target_state}
     
     def add_transition(self, symbol, region, target_state):
-        """添加从当前状态到目标状态的转换"""
-        # 将(符号, 区域)对作为键，目标状态作为值，添加到转换字典中
+        """Add transition from current state to target state"""
+        # Add (symbol, region) pair as key and target state as value to transition dictionary
         self.transitions[(symbol, region)] = target_state
     
     def get_transition(self, symbol, region):
-        """获取给定符号和区域的转换目标状态"""
-        # 遍历所有转换
+        """Get transition target state for given symbol and region"""
+        # Iterate over all transitions
         for (sym, reg), target in self.transitions.items():
-            # 如果找到匹配的符号和区域，返回对应的目标状态
+            # If matching symbol and region found, return corresponding target state
             if sym == symbol and reg == region:
                 return target
-        # 如果没有找到匹配的转换，返回None
+        # If no matching transition found, return None
         return None
     
     def mark_as_accepting(self):
-        """将状态标记为接受状态"""
-        # 设置为接受状态
+        """Mark state as accepting state"""
+        # Set as accepting state
         self.is_accepting = True
-        # 确保不同时是拒绝状态
+        # Ensure not simultaneously rejecting
         self.is_rejecting = False
     
     def mark_as_rejecting(self):
-        """将状态标记为拒绝状态"""
-        # 设置为拒绝状态
+        """Mark state as rejecting state"""
+        # Set as rejecting state
         self.is_rejecting = True
-        # 确保不同时是接受状态
+        # Ensure not simultaneously accepting
         self.is_accepting = False
 
 
 class TAPTA:
-    """时间自动机（Timed Automaton with Pure Time Actions）"""
+    """Timed Automaton with Pure Time Actions"""
     def __init__(self):
-        # 存储所有状态的字典，键为状态ID，值为状态对象
+        # Dictionary storing all states, key is state ID, value is state object
         self.states = {}
-        # 创建并设置初始状态q0
+        # Create and set initial state q0
         self.initial_state = self.create_state()
         
     def create_state(self):
-        """创建新状态并返回"""
-        # 使用当前状态数量作为新状态的ID
+        """Create new state and return"""
+        # Use current state count as new state ID
         state_id = len(self.states)
-        # 创建新状态对象
+        # Create new state object
         state = State(state_id)
-        # 将新状态添加到状态字典中
+        # Add new state to state dictionary
         self.states[state_id] = state
-        # 返回新创建的状态
+        # Return newly created state
         return state
     
     def delta(self, state, symbol_region_pair):
-        """转换函数δ(q, (σ, I))"""
-        # 从符号-区域对中解包符号和区域
+        """Transition function δ(q, (σ, I))"""
+        # Unpack symbol and region from symbol-region pair
         symbol, region = symbol_region_pair
-        # 调用状态的get_transition方法获取目标状态
+        # Call state's get_transition method to get target state
         return state.get_transition(symbol, region)
     
     def add_transition(self, source_state, symbol, region, target_state):
-        """添加从源状态到目标状态的转换"""
-        # 调用源状态的add_transition方法添加转换
+        """Add transition from source state to target state"""
+        # Call source state's add_transition method to add transition
         source_state.add_transition(symbol, region, target_state)
 
 
 def BuildTimedAPTA(S_positive, S_negative):
     """
-    构建时间APTA自动机 (符合伪代码命名)
+    Build timed APTA automaton (matches pseudocode naming)
     
-    参数:
-    S_positive: 正例集合，每个例子是一个时间轨迹，例如[(a,1), (b,2)]
-    S_negative: 负例集合，格式同上
+    Parameters:
+    S_positive: Positive sample set, each sample is a timed trace, e.g. [(a,1), (b,2)]
+    S_negative: Negative sample set, same format
     
-    返回:
-    构建好的TAPTA自动机
+    Returns:
+    Built TAPTA automaton
     """
-    # 合并正例和负例集合，用于计算最大常数和构建自动机
+    # Combine positive and negative sample sets for calculating maximum constant and building automaton
     S = S_positive + S_negative
     
-    # 确定最大常数κ (向上取整到最近的整数)
+    # Determine maximum constant κ (round up to nearest integer)
     kappa = 0
-    # 遍历所有轨迹
+    # Iterate over all traces
     for trace in S:
-        # 遍历轨迹中的每个符号-时间对
+        # Iterate over each symbol-time pair in trace
         for _, tau in trace:
-            # 计算时间值向上取整后的最大值
+            # Calculate maximum value after rounding up time value
             kappa = max(kappa, int(tau) + (1 if tau > int(tau) else 0))
     
-    # 输出计算得到的最大常数κ
-    print(f"计算得到最大常数κ: {kappa}")
+    # Output calculated maximum constant κ
+    print(f"Calculated maximum constant κ: {kappa}")
     
-    # 定义时间区域列表
+    # Define time region list
     Regions = []
-    # 添加[0,0]区域（精确的时间点0）
+    # Add [0,0] region (exact time point 0)
     Regions.append(Region(0, 0, True, True))
     
-    # 添加(0,1), [1,1], ..., [kappa, kappa]区域
+    # Add (0,1), [1,1], ..., [kappa, kappa] regions
     for i in range(kappa):
-        # 添加(i, i+1)区域（开区间）
+        # Add (i, i+1) region (open interval)
         Regions.append(Region(i, i+1, False, False))
-        # 添加[i+1, i+1]区域（精确的时间点i+1）
+        # Add [i+1, i+1] region (exact time point i+1)
         Regions.append(Region(i+1, i+1, True, True))
     
-    # 添加(kappa, infinity)区域（表示大于κ的所有时间值）
+    # Add (kappa, infinity) region (represents all time values greater than κ)
     Regions.append(Region(kappa, float('inf'), False, False))
     
-    # 打印所有创建的时间区域
-    print("创建的时间区域:")
+    # Print all created time regions
+    print("Created time regions:")
     for r in Regions:
         print(f"  {r}")
     
-    # 初始化TAPTA自动机
+    # Initialize TAPTA automaton
     T = TAPTA()
     
-    # 对每个轨迹进行处理
+    # Process each trace
     for omega in S:
-        # 从初始状态q0开始
+        # Start from initial state q0
         q = T.initial_state
         
-        # 遍历轨迹中的每个符号-时间对
+        # Iterate over each symbol-time pair in trace
         for i in range(len(omega)):
-            # 解包当前符号和时间值
+            # Unpack current symbol and time value
             sigma, tau = omega[i]
             
-            # 找到时间值所在的区域I
+            # Find region I containing time value
             I = None
-            # 遍历所有区域，找到包含当前时间值的区域
+            # Iterate over all regions to find region containing current time value
             for region in Regions:
                 if region.contains(tau):
                     I = region
                     break
             
-            # 调试信息，显示时间值映射到哪个区域
-            print(f"时间值 {tau} 映射到区域 {I}")
+            # Debug information, show which region time value maps to
+            print(f"Time value {tau} maps to region {I}")
             
-            # 如果没有对应的转换，创建新状态和转换
+            # If no corresponding transition exists, create new state and transition
             if T.delta(q, (sigma, I)) is None:
-                # 创建新状态
+                # Create new state
                 q_new = T.create_state()
-                # 添加从当前状态到新状态的转换
+                # Add transition from current state to new state
                 T.add_transition(q, sigma, I, q_new)
             
-            # 移动到下一个状态（无论是新创建的还是已存在的）
+            # Move to next state (whether newly created or existing)
             q = T.delta(q, (sigma, I))
         
-        # 标记最终状态
+        # Mark final state
         if omega in S_positive:
-            # 如果轨迹是正例，将最终状态标记为接受状态
+            # If trace is positive sample, mark final state as accepting
             q.mark_as_accepting()
         else:
-            # 如果轨迹是负例，将最终状态标记为拒绝状态
+            # If trace is negative sample, mark final state as rejecting
             q.mark_as_rejecting()
     
-    # 返回构建好的TAPTA自动机
+    # Return built TAPTA automaton
     return T

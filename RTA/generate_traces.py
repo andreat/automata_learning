@@ -3,7 +3,7 @@
 
 """
 generate_traces.py
-解析JSON自动机文件并生成符合该自动机的正负例轨迹
+Parse JSON automaton file and generate positive/negative traces conforming to the automaton
 """
 
 import json
@@ -15,17 +15,17 @@ from typing import List, Tuple, Dict, Any, Optional
 from collections import deque
 
 class TimeInterval:
-    """时间区间类"""
+    """Time interval class"""
     def __init__(self, interval_str: str):
         self.interval_str = interval_str
         self.parse_interval(interval_str)
     
     def parse_interval(self, interval_str: str):
-        """解析时间区间字符串"""
-        # 移除空格
+        """Parse time interval string"""
+        # Remove spaces
         interval_str = interval_str.replace(" ", "")
         
-        # 解析左括号
+        # Parse left bracket
         if interval_str.startswith('['):
             self.left_closed = True
             left_bracket = '['
@@ -35,7 +35,7 @@ class TimeInterval:
         else:
             raise ValueError(f"Invalid interval format: {interval_str}")
         
-        # 解析右括号
+        # Parse right bracket
         if interval_str.endswith(']'):
             self.right_closed = True
             right_bracket = ']'
@@ -45,20 +45,20 @@ class TimeInterval:
         else:
             raise ValueError(f"Invalid interval format: {interval_str}")
         
-        # 提取区间内容
+        # Extract interval content
         inner = interval_str[1:-1]
         parts = inner.split(',')
         if len(parts) != 2:
             raise ValueError(f"Invalid interval format: {interval_str}")
         
-        # 解析左边界
+        # Parse left boundary
         left_str = parts[0].strip()
         if left_str == '-∞' or left_str == '-inf':
             self.left = float('-inf')
         else:
             self.left = float(left_str)
         
-        # 解析右边界
+        # Parse right boundary
         right_str = parts[1].strip()
         if right_str == '∞' or right_str == 'inf' or right_str == '+' or right_str == '+)'.replace(')', ''):
             self.right = float('inf')
@@ -66,7 +66,7 @@ class TimeInterval:
             self.right = float(right_str)
     
     def contains(self, value: float) -> bool:
-        """检查值是否在区间内"""
+        """Check if value is within interval"""
         if self.left_closed:
             left_ok = value >= self.left
         else:
@@ -80,19 +80,19 @@ class TimeInterval:
         return left_ok and right_ok
     
     def get_random_value(self) -> float:
-        """在区间内生成随机值"""
+        """Generate random value within interval"""
         if self.left == float('-inf') and self.right == float('inf'):
-            return random.uniform(0, 100)  # 默认范围
+            return random.uniform(0, 100)  # Default range
         elif self.left == float('-inf'):
             return random.uniform(0, self.right - (0.1 if not self.right_closed else 0))
         elif self.right == float('inf'):
             return random.uniform(self.left + (0.1 if not self.left_closed else 0), self.left + 100)
         else:
-            # 有限区间
+            # Finite interval
             min_val = self.left + (0.1 if not self.left_closed else 0)
             max_val = self.right - (0.1 if not self.right_closed else 0)
             if min_val >= max_val:
-                # 如果是点区间
+                # If it's a point interval
                 if self.left == self.right and self.left_closed and self.right_closed:
                     return self.left
                 else:
@@ -100,7 +100,7 @@ class TimeInterval:
             return random.uniform(min_val, max_val)
 
 class Automaton:
-    """自动机类"""
+    """Automaton class"""
     def __init__(self, json_data: Dict[str, Any]):
         self.name = json_data['name']
         self.states = json_data['s']
@@ -109,7 +109,7 @@ class Automaton:
         self.accepting_states = set(json_data['accept'])
         self.rejecting_states = set(self.states) - self.accepting_states
         
-        # 解析转移关系
+        # Parse transition relations
         self.transitions = {}
         for trans_id, trans_data in json_data['tran'].items():
             source, symbol, interval_str, target = trans_data
@@ -123,7 +123,7 @@ class Automaton:
             self.transitions[source][symbol].append((interval, target))
     
     def get_possible_transitions(self, state: str, symbol: str, timestamp: float) -> List[str]:
-        """获取在给定时间戳下可能的转移目标"""
+        """Get possible transition targets at given timestamp"""
         if state not in self.transitions or symbol not in self.transitions[state]:
             return []
         
@@ -135,22 +135,22 @@ class Automaton:
         return possible_targets
     
     def get_random_transition(self, state: str) -> Optional[Tuple[str, float, str]]:
-        """从当前状态随机选择一个转移"""
+        """Randomly select a transition from current state"""
         if state not in self.transitions:
             return None
         
-        # 随机选择符号
+        # Randomly select symbol
         available_symbols = list(self.transitions[state].keys())
         if not available_symbols:
             return None
         
         symbol = random.choice(available_symbols)
         
-        # 随机选择该符号下的一个转移
+        # Randomly select a transition under this symbol
         available_transitions = self.transitions[state][symbol]
         interval, target = random.choice(available_transitions)
         
-        # 在时间区间内生成随机时间戳
+        # Generate random timestamp within time interval
         try:
             timestamp = interval.get_random_value()
             return symbol, timestamp, target
@@ -158,14 +158,14 @@ class Automaton:
             return None
 
     def find_path_to_rejecting_state(self, max_depth: int = 10) -> Optional[List[Tuple[str, str]]]:
-        """使用BFS查找从初始状态到任一拒绝状态的路径"""
+        """Use BFS to find path from initial state to any rejecting state"""
         if not self.rejecting_states:
             return None
             
         queue = deque([(self.initial_state, [])])
         visited = set()
         
-        for _ in range(max_depth * len(self.states)):  # 限制搜索次数
+        for _ in range(max_depth * len(self.states)):  # Limit search iterations
             if not queue:
                 break
                 
@@ -175,15 +175,15 @@ class Automaton:
                 continue
             visited.add(current_state)
             
-            # 如果到达拒绝状态，返回路径
+            # If reached rejecting state, return path
             if current_state in self.rejecting_states:
                 return path
             
-            # 如果路径长度已达上限，跳过
+            # If path length reached limit, skip
             if len(path) >= max_depth:
                 continue
             
-            # 探索所有可能的转移
+            # Explore all possible transitions
             if current_state in self.transitions:
                 for symbol in self.transitions[current_state]:
                     for interval, target in self.transitions[current_state][symbol]:
@@ -193,7 +193,7 @@ class Automaton:
         return None
 
     def get_all_transitions_to_rejecting(self) -> List[Tuple[str, str, str]]:
-        """获取所有指向拒绝状态的转移 (source, symbol, target)"""
+        """Get all transitions pointing to rejecting states (source, symbol, target)"""
         rejecting_transitions = []
         
         for source_state in self.transitions:
@@ -205,20 +205,20 @@ class Automaton:
         return rejecting_transitions
 
 def generate_trace(automaton: Automaton, target_type: str, max_length: int = 20) -> List[Tuple[str, float]]:
-    """生成一条轨迹"""
+    """Generate a trace"""
     trace = []
     current_state = automaton.initial_state
-    min_steps = random.randint(1, 5)  # 至少执行1-5步
+    min_steps = random.randint(1, 5)  # Execute at least 1-5 steps
     
     for step in range(max_length):
-        # 在前几步强制继续，之后才检查是否到达目标状态类型
+        # Force continuation in first few steps, then check if reached target state type
         if step >= min_steps:
             if target_type == "accepting" and current_state in automaton.accepting_states:
                 break
             elif target_type == "rejecting" and current_state in automaton.rejecting_states:
                 break
         
-        # 尝试进行转移
+        # Try to make transition
         transition = automaton.get_random_transition(current_state)
         if transition is None:
             break
@@ -227,7 +227,7 @@ def generate_trace(automaton: Automaton, target_type: str, max_length: int = 20)
         trace.append((symbol, timestamp))
         current_state = next_state
     
-    # 检查最终状态是否符合要求
+    # Check if final state meets requirements
     if target_type == "accepting" and current_state in automaton.accepting_states:
         return trace
     elif target_type == "rejecting" and current_state in automaton.rejecting_states:
@@ -236,19 +236,19 @@ def generate_trace(automaton: Automaton, target_type: str, max_length: int = 20)
         return None
 
 def generate_guided_rejecting_trace(automaton: Automaton, max_length: int = 20) -> Optional[List[Tuple[str, float]]]:
-    """使用引导策略生成拒绝轨迹"""
-    # 策略1：找到一条到拒绝状态的路径
+    """Generate rejecting trace using guided strategy"""
+    # Strategy 1: Find a path to rejecting state
     path = automaton.find_path_to_rejecting_state(max_depth=max_length)
     if path:
         trace = []
         current_state = automaton.initial_state
         
         for symbol, target_state in path:
-            # 在当前状态下找到通过指定符号到目标状态的转移
+            # Find transition from current state through specified symbol to target state
             if (current_state in automaton.transitions and 
                 symbol in automaton.transitions[current_state]):
                 
-                # 找到正确的转移
+                # Find correct transition
                 for interval, trans_target in automaton.transitions[current_state][symbol]:
                     if trans_target == target_state:
                         try:
@@ -259,14 +259,14 @@ def generate_guided_rejecting_trace(automaton: Automaton, max_length: int = 20) 
                         except ValueError:
                             continue
                 else:
-                    # 如果没找到有效转移，回退到随机策略
+                    # If no valid transition found, fallback to random strategy
                     return None
             else:
                 return None
         
         return trace
     
-    # 策略2：偏向拒绝状态的随机游走
+    # Strategy 2: Random walk biased toward rejecting states
     trace = []
     current_state = automaton.initial_state
     
@@ -277,7 +277,7 @@ def generate_guided_rejecting_trace(automaton: Automaton, max_length: int = 20) 
         if current_state not in automaton.transitions:
             break
             
-        # 优先选择指向拒绝状态的转移
+        # Prefer transitions pointing to rejecting states
         rejecting_transitions = []
         other_transitions = []
         
@@ -288,7 +288,7 @@ def generate_guided_rejecting_trace(automaton: Automaton, max_length: int = 20) 
                 else:
                     other_transitions.append((symbol, interval, target))
         
-        # 70%概率选择指向拒绝状态的转移（如果存在）
+        # 70% probability to choose transition pointing to rejecting state (if exists)
         if rejecting_transitions and random.random() < 0.7:
             symbol, interval, target = random.choice(rejecting_transitions)
         elif other_transitions:
@@ -303,40 +303,40 @@ def generate_guided_rejecting_trace(automaton: Automaton, max_length: int = 20) 
         except ValueError:
             break
     
-    # 检查是否成功到达拒绝状态
+    # Check if successfully reached rejecting state
     if current_state in automaton.rejecting_states:
         return trace
     else:
         return None
 
 def generate_traces(automaton: Automaton, num_traces: int) -> Tuple[List[List[Tuple[str, float]]], List[List[Tuple[str, float]]]]:
-    """生成指定数量的正负例轨迹"""
+    """Generate specified number of positive/negative traces"""
     positive_samples = []
     negative_samples = []
     
     num_positive = num_traces // 2
     num_negative = num_traces - num_positive
     
-    print(f"自动机信息:")
-    print(f"  状态总数: {len(automaton.states)}")
-    print(f"  接受状态: {automaton.accepting_states}")
-    print(f"  拒绝状态: {automaton.rejecting_states}")
-    print(f"  初始状态: {automaton.initial_state}")
+    print(f"Automaton information:")
+    print(f"  Total states: {len(automaton.states)}")
+    print(f"  Accepting states: {automaton.accepting_states}")
+    print(f"  Rejecting states: {automaton.rejecting_states}")
+    print(f"  Initial state: {automaton.initial_state}")
     
-    # 检查拒绝状态可达性
+    # Check rejecting state reachability
     if not automaton.rejecting_states:
-        print("警告: 没有拒绝状态，无法生成负例")
+        print("Warning: No rejecting states, cannot generate negative samples")
     else:
         path_to_rejecting = automaton.find_path_to_rejecting_state()
         if path_to_rejecting:
-            print(f"  发现到拒绝状态的路径: {path_to_rejecting}")
+            print(f"  Found path to rejecting state: {path_to_rejecting}")
         else:
-            print("  警告: 从初始状态无法到达任何拒绝状态")
+            print("  Warning: Cannot reach any rejecting state from initial state")
     
-    # 生成正例
-    print(f"\n生成 {num_positive} 条正例轨迹...")
+    # Generate positive samples
+    print(f"\nGenerating {num_positive} positive traces...")
     attempts = 0
-    max_attempts = num_positive * 20  # 增加尝试次数
+    max_attempts = num_positive * 20  # Increase attempt count
     
     while len(positive_samples) < num_positive and attempts < max_attempts:
         trace = generate_trace(automaton, "accepting", max_length=random.randint(3, 15))
@@ -344,17 +344,17 @@ def generate_traces(automaton: Automaton, num_traces: int) -> Tuple[List[List[Tu
             positive_samples.append(trace)
         attempts += 1
     
-    print(f"  成功生成 {len(positive_samples)} 条正例轨迹")
+    print(f"  Successfully generated {len(positive_samples)} positive traces")
     
-    # 生成负例 - 使用改进的策略
-    print(f"\n生成 {num_negative} 条负例轨迹...")
+    # Generate negative samples - using improved strategy
+    print(f"\nGenerating {num_negative} negative traces...")
     attempts = 0
-    max_attempts = num_negative * 50  # 大幅增加尝试次数
+    max_attempts = num_negative * 50  # Significantly increase attempt count
     guided_attempts = 0
     random_attempts = 0
     
     while len(negative_samples) < num_negative and attempts < max_attempts:
-        # 前50%尝试使用引导策略，后50%使用随机策略
+        # First 50% attempts use guided strategy, last 50% use random strategy
         if attempts < max_attempts // 2:
             trace = generate_guided_rejecting_trace(automaton, max_length=random.randint(3, 15))
             guided_attempts += 1
@@ -366,14 +366,14 @@ def generate_traces(automaton: Automaton, num_traces: int) -> Tuple[List[List[Tu
             negative_samples.append(trace)
         attempts += 1
     
-    print(f"  成功生成 {len(negative_samples)} 条负例轨迹")
-    print(f"  引导策略尝试: {guided_attempts}, 随机策略尝试: {random_attempts}")
+    print(f"  Successfully generated {len(negative_samples)} negative traces")
+    print(f"  Guided strategy attempts: {guided_attempts}, Random strategy attempts: {random_attempts}")
     
     if len(negative_samples) == 0:
-        print("  警告: 未能生成任何负例，可能原因:")
-        print("    1. 拒绝状态不可达")
-        print("    2. 到拒绝状态的路径过于复杂")
-        print("    3. 时间约束过于严格")
+        print("  Warning: Failed to generate any negative samples, possible reasons:")
+        print("    1. Rejecting states are unreachable")
+        print("    2. Paths to rejecting states are too complex")
+        print("    3. Time constraints are too strict")
     
     return positive_samples, negative_samples
 
@@ -381,14 +381,14 @@ def format_csv_output(positive_samples: List[List[Tuple[str, float]]],
                      negative_samples: List[List[Tuple[str, float]]],
                      automaton: Automaton,
                      output_file: str) -> str:
-    """格式化CSV输出"""
-    # 创建符号到数字的映射
+    """Format CSV output"""
+    # Create symbol to number mapping
     symbol_to_num = {symbol: i for i, symbol in enumerate(automaton.alphabet)}
     
     csv_rows = []
     trace_counter = 1
     
-    # 处理正例轨迹
+    # Process positive traces
     for trace in positive_samples:
         trace_id = f"trace{trace_counter:03d}"
         for symbol, timestamp in trace:
@@ -396,7 +396,7 @@ def format_csv_output(positive_samples: List[List[Tuple[str, float]]],
             csv_rows.append([trace_id, symbol_num, f"{timestamp:.1f}", 1])
         trace_counter += 1
     
-    # 处理负例轨迹
+    # Process negative traces
     for trace in negative_samples:
         trace_id = f"trace{trace_counter:03d}"
         for symbol, timestamp in trace:
@@ -404,26 +404,26 @@ def format_csv_output(positive_samples: List[List[Tuple[str, float]]],
             csv_rows.append([trace_id, symbol_num, f"{timestamp:.1f}", 0])
         trace_counter += 1
     
-    # 写入CSV文件
+    # Write to CSV file
     with open(output_file, 'w', newline='', encoding='utf-8') as csvfile:
         writer = csv.writer(csvfile)
-        # 写入表头
+        # Write header
         writer.writerow(['id', 'symb', 'attr/f:duration', 'label'])
-        # 写入数据
+        # Write data
         writer.writerows(csv_rows)
     
-    print(f"CSV结果已保存到: {output_file}")
-    return f"CSV文件包含 {len(csv_rows)} 行数据"
+    print(f"CSV results saved to: {output_file}")
+    return f"CSV file contains {len(csv_rows)} rows of data"
 
 def format_output(positive_samples: List[List[Tuple[str, float]]], 
                  negative_samples: List[List[Tuple[str, float]]],
                  output_file: str = None,
                  csv_output_file: str = None,
                  automaton: Automaton = None) -> str:
-    """格式化输出"""
+    """Format output"""
     output_lines = []
     
-    # 格式化正例
+    # Format positive samples
     output_lines.append("positive_samples = [")
     for i, trace in enumerate(positive_samples):
         trace_str = "[" + ", ".join([f"('{symbol}', {timestamp:.1f})" for symbol, timestamp in trace]) + "]"
@@ -434,7 +434,7 @@ def format_output(positive_samples: List[List[Tuple[str, float]]],
     output_lines.append("]")
     output_lines.append("")
     
-    # 格式化负例
+    # Format negative samples
     output_lines.append("negative_samples = [")
     for i, trace in enumerate(negative_samples):
         trace_str = "[" + ", ".join([f"('{symbol}', {timestamp:.1f})" for symbol, timestamp in trace]) + "]"
@@ -446,77 +446,77 @@ def format_output(positive_samples: List[List[Tuple[str, float]]],
     
     result = "\n".join(output_lines)
     
-    # 如果指定了Python输出文件，写入文件
+    # If Python output file specified, write to file
     if output_file:
         with open(output_file, 'w', encoding='utf-8') as f:
             f.write(result)
-        print(f"Python格式结果已保存到: {output_file}")
+        print(f"Python format results saved to: {output_file}")
     
-    # 如果指定了CSV输出文件，生成CSV
+    # If CSV output file specified, generate CSV
     if csv_output_file and automaton:
         format_csv_output(positive_samples, negative_samples, automaton, csv_output_file)
     
     return result
 
 def main():
-    parser = argparse.ArgumentParser(description='从JSON自动机文件生成轨迹')
-    parser.add_argument('json_file', help='JSON自动机文件路径')
+    parser = argparse.ArgumentParser(description='Generate traces from JSON automaton file')
+    parser.add_argument('json_file', help='JSON automaton file path')
     parser.add_argument('--num-traces', '-n', type=int, default=100, 
-                       help='生成的轨迹总数 (默认: 100)')
+                       help='Total number of traces to generate (default: 100)')
     parser.add_argument('--output', '-o', type=str, 
-                       help='Python格式输出文件路径 (可选)')
+                       help='Python format output file path (optional)')
     parser.add_argument('--csv-output', '-c', type=str,
-                       help='CSV格式输出文件路径 (可选)')
+                       help='CSV format output file path (optional)')
     parser.add_argument('--seed', type=int, default=None,
-                       help='随机种子 (默认: 每次运行都不同)')
+                       help='Random seed (default: different each run)')
     
     args = parser.parse_args()
     
-    # 设置随机种子（仅当用户指定时）
+    # Set random seed (only when user specifies)
     if args.seed is not None:
         random.seed(args.seed)
-        print(f"使用固定随机种子: {args.seed}")
+        print(f"Using fixed random seed: {args.seed}")
     else:
-        print("使用随机种子，每次运行结果都不同")
+        print("Using random seed, results differ each run")
     
-    # 读取JSON文件
+    # Read JSON file
     try:
         with open(args.json_file, 'r', encoding='utf-8') as f:
             json_data = json.load(f)
     except FileNotFoundError:
-        print(f"错误: 找不到文件 {args.json_file}")
+        print(f"Error: File not found {args.json_file}")
         return
     except json.JSONDecodeError:
-        print(f"错误: 无法解析JSON文件 {args.json_file}")
+        print(f"Error: Unable to parse JSON file {args.json_file}")
         return
     
-    # 创建自动机
+    # Create automaton
     try:
         automaton = Automaton(json_data)
-        print(f"成功加载自动机: {automaton.name}")
-        print(f"状态: {automaton.states}")
-        print(f"字母表: {automaton.alphabet}")
-        print(f"初始状态: {automaton.initial_state}")
-        print(f"接受状态: {list(automaton.accepting_states)}")
-        print(f"拒绝状态: {list(automaton.rejecting_states)}")
+        print(f"Successfully loaded automaton: {automaton.name}")
+        print(f"States: {automaton.states}")
+        print(f"Alphabet: {automaton.alphabet}")
+        print(f"Initial state: {automaton.initial_state}")
+        print(f"Accepting states: {list(automaton.accepting_states)}")
+        print(f"Rejecting states: {list(automaton.rejecting_states)}")
         print()
     except Exception as e:
-        print(f"错误: 解析自动机失败 - {e}")
+        print(f"Error: Failed to parse automaton - {e}")
         return
     
-    # 生成轨迹
+    # Generate traces
     positive_samples, negative_samples = generate_traces(automaton, args.num_traces)
     
-    print(f"\n生成完成:")
-    print(f"正例数量: {len(positive_samples)}")
-    print(f"负例数量: {len(negative_samples)}")
-    print(f"总数量: {len(positive_samples) + len(negative_samples)}")
+    print(f"\nGeneration completed:")
+    print(f"Positive samples: {len(positive_samples)}")
+    print(f"Negative samples: {len(negative_samples)}")
+    print(f"Total: {len(positive_samples) + len(negative_samples)}")
     
-    # 格式化并输出结果
+    # Format and output results
     result = format_output(positive_samples, negative_samples, args.output, args.csv_output, automaton)
     
     if not args.output and not args.csv_output:
-        print("\n生成的轨迹:")
+        print("\nGenerated traces:")
         print("=" * 50)
         print(result)
 

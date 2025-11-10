@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Min3RTA调试工具
+Min3RTA Debug Tool
 
-功能：
-1. 加载样本文件
-2. 构建Min3RTA
-3. 可视化Min3RTA图
-4. 验证所有样本是否能通过Min3RTA
-5. 输出详细的调试信息
+Features:
+1. Load sample files
+2. Build Min3RTA
+3. Visualize Min3RTA graph
+4. Verify all samples can pass through Min3RTA
+5. Output detailed debug information
 
-使用方法：
+Usage:
 python debug_min3rta.py traces_output/5_2_6-100.py
 """
 
@@ -20,22 +20,22 @@ import time
 from typing import List, Tuple, Any
 import traceback
 
-# 添加当前目录到Python路径
+# Add current directory to Python path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 def load_samples_from_file(file_path: str) -> Tuple[List[List[Tuple[str, float]]], List[List[Tuple[str, float]]]]:
     """
-    从Python文件加载正负样本
+    Load positive and negative samples from Python file
     
     Args:
-        file_path: 样本文件路径
+        file_path: Path to sample file
         
     Returns:
         (positive_samples, negative_samples)
     """
     print(f"Loading samples from: {file_path}")
     
-    # 创建临时命名空间
+    # Create temporary namespace
     namespace = {}
     
     try:
@@ -55,7 +55,7 @@ def load_samples_from_file(file_path: str) -> Tuple[List[List[Tuple[str, float]]
         return [], []
 
 def print_sample_summary(positive_samples: List, negative_samples: List):
-    """打印样本摘要信息"""
+    """Print sample summary information"""
     print("\n" + "="*60)
     print("SAMPLE SUMMARY")
     print("="*60)
@@ -63,7 +63,7 @@ def print_sample_summary(positive_samples: List, negative_samples: List):
     print(f"Positive samples: {len(positive_samples)}")
     print(f"Negative samples: {len(negative_samples)}")
     
-    # 统计符号和时间范围
+    # Count symbols and time range
     all_symbols = set()
     all_times = []
     
@@ -76,7 +76,7 @@ def print_sample_summary(positive_samples: List, negative_samples: List):
     if all_times:
         print(f"Time range: [{min(all_times):.1f}, {max(all_times):.1f}]")
     
-    # 显示前几个样本
+    # Display first few samples
     print(f"\nFirst 3 positive samples:")
     for i, sample in enumerate(positive_samples[:3]):
         print(f"  {i+1}: {sample}")
@@ -86,7 +86,7 @@ def print_sample_summary(positive_samples: List, negative_samples: List):
         print(f"  {i+1}: {sample}")
 
 def build_min3rta(positive_samples: List, negative_samples: List):
-    """构建Min3RTA"""
+    """Build Min3RTA"""
     print("\n" + "="*60)
     print("BUILDING Min3RTA")
     print("="*60)
@@ -102,12 +102,12 @@ def build_min3rta(positive_samples: List, negative_samples: List):
         build_time = time.time() - start_time
         print(f"Min3RTA built successfully in {build_time:.2f} seconds")
         
-        # 打印Min3RTA信息
+        # Print Min3RTA information
         print(f"\nMin3RTA Statistics:")
         print(f"  Nodes: {len(min_3rta.nodes)}")
         print(f"  Root node: {min_3rta.root}")
         
-        # 统计接受和拒绝节点
+        # Count accepting and rejecting nodes
         accepting_nodes = []
         rejecting_nodes = []
         for node_id, node in min_3rta.nodes.items():
@@ -119,7 +119,7 @@ def build_min3rta(positive_samples: List, negative_samples: List):
         print(f"  Accepting nodes: {accepting_nodes}")
         print(f"  Rejecting nodes: {rejecting_nodes}")
         
-        # 统计边标签
+        # Count edge labels
         edge_count = 0
         for node in min_3rta.nodes.values():
             edge_count += len(node.transitions)
@@ -133,23 +133,23 @@ def build_min3rta(positive_samples: List, negative_samples: List):
         return None, None
 
 def visualize_min3rta(min_3rta, output_prefix: str):
-    """可视化Min3RTA"""
+    """Visualize Min3RTA"""
     print("\n" + "="*60)
     print("VISUALIZING Min3RTA")
     print("="*60)
     
     try:
-        # 生成时间戳
+        # Generate timestamp
         timestamp = time.strftime("%Y%m%d_%H%M%S")
         filename = f"{output_prefix}_min3rta_{timestamp}"
         
         print(f"Saving Min3RTA visualization to: {filename}")
         
-        # 保存PNG图片
+        # Save PNG image
         min_3rta.visualize_as_graphviz(filename)
         print(f"Min3RTA PNG saved: {filename}.png")
         
-        # 保存DOT文件
+        # Save DOT file
         try:
             dot_content = min_3rta.generate_dot_content()
             dot_filename = f"{filename}.dot"
@@ -164,14 +164,14 @@ def visualize_min3rta(min_3rta, output_prefix: str):
         traceback.print_exc()
 
 def verify_samples_with_min3rta(min_3rta, positive_samples: List, negative_samples: List):
-    """验证样本是否能通过Min3RTA"""
+    """Verify if samples can pass through Min3RTA"""
     print("\n" + "="*60)
     print("VERIFYING SAMPLES WITH Min3RTA")
     print("="*60)
     
     def simulate_sample(min_3rta, sample: List[Tuple[str, float]]) -> Tuple[bool, List[int], str]:
         """
-        在Min3RTA中模拟样本
+        Simulate sample in Min3RTA
         
         Returns:
             (is_accepted, path, error_message)
@@ -181,13 +181,13 @@ def verify_samples_with_min3rta(min_3rta, positive_samples: List, negative_sampl
             path = [current_node_id]
             
             for symbol, time_val in sample:
-                # 查找转换
+                # Find transition
                 current_node = min_3rta.nodes[current_node_id]
                 
-                # 确定时间区域 - 使用与Min3RTA构建时相同的逻辑
+                # Determine time region - use same logic as Min3RTA construction
                 is_integer = time_val == int(time_val)
                 
-                # 需要获取最大时间值来判断是否为最大值
+                # Need to get maximum time value to determine if it's the maximum
                 max_time = 0
                 for sample_list in [positive_samples, negative_samples]:
                     for sample in sample_list:
@@ -198,21 +198,21 @@ def verify_samples_with_min3rta(min_3rta, positive_samples: List, negative_sampl
                 
                 if is_integer:
                     if is_max_time:
-                        # 最大值时间: 映射到 [int(time), ∞) 区间
+                        # Maximum time: map to [int(time), ∞) interval
                         region_str = f"[{int(time_val)}, ∞)"
                     else:
-                        # 整数时间值: 映射到精确点区间 [t,t]
+                        # Integer time value: map to exact point interval [t,t]
                         region_str = f"[{int(time_val)}, {int(time_val)}]"
                 elif is_max_time:
-                    # 最大值时间: 映射到 (int(time), ∞) 区间
+                    # Maximum time: map to (int(time), ∞) interval
                     region_str = f"({int(time_val)}, ∞)"
                 else:
-                    # 小数时间值: 映射到开区间 (t,t+1)
+                    # Decimal time value: map to open interval (t,t+1)
                     lower_bound = int(time_val)
                     upper_bound = lower_bound + 1
                     region_str = f"({lower_bound}, {upper_bound})"
                 
-                # 查找匹配的转换
+                # Find matching transition
                 found_transition = False
                 for (sym, region), target_node in current_node.transitions.items():
                     if sym == symbol and str(region) == region_str:
@@ -224,7 +224,7 @@ def verify_samples_with_min3rta(min_3rta, positive_samples: List, negative_sampl
                 if not found_transition:
                     return False, path, f"No transition found for symbol {symbol} at time {time_val} (region {region_str})"
             
-            # 检查最终状态
+            # Check final state
             final_node = min_3rta.nodes[current_node_id]
             is_accepted = final_node.is_accepting
             
@@ -233,7 +233,7 @@ def verify_samples_with_min3rta(min_3rta, positive_samples: List, negative_sampl
         except Exception as e:
             return False, path, f"Simulation error: {e}"
     
-    # 验证正样本
+    # Verify positive samples
     print("Verifying positive samples:")
     positive_errors = []
     for i, sample in enumerate(positive_samples):
@@ -244,17 +244,17 @@ def verify_samples_with_min3rta(min_3rta, positive_samples: List, negative_sampl
         else:
             print(f"  Sample {i+1}: {sample} -> ACCEPTED OK (path: {path})")
         
-        # 为每个sample输出详细的路径分析
+        # Output detailed path analysis for each sample
         print(f"    Path analysis: {' -> '.join([f'q{node_id}' for node_id in path])}")
         
-        # 特别输出Sample 25的详细信息
-        if i == 24:  # Sample 25 (索引24)
+        # Special output for Sample 25 detailed information
+        if i == 24:  # Sample 25 (index 24)
             print(f"\n=== DETAILED ANALYSIS FOR SAMPLE 25 ===")
             print(f"Sample: {sample}")
             print(f"Path: {path}")
             print(f"Error: {error}")
             
-            # 分析每一步
+            # Analyze each step
             current_node_id = min_3rta.root
             for step_idx, (symbol, time_val) in enumerate(sample):
                 current_node = min_3rta.nodes[current_node_id]
@@ -262,7 +262,7 @@ def verify_samples_with_min3rta(min_3rta, positive_samples: List, negative_sampl
                 print(f"  Current node: {current_node_id}")
                 print(f"  Node transitions: {[(sym, str(region)) for (sym, region), _ in current_node.transitions.items()]}")
                 
-                # 确定时间区域
+                # Determine time region
                 is_integer = time_val == int(time_val)
                 max_time = 0
                 for sample_list in [positive_samples, negative_samples]:
@@ -285,7 +285,7 @@ def verify_samples_with_min3rta(min_3rta, positive_samples: List, negative_sampl
                 
                 print(f"  Expected region: {region_str}")
                 
-                # 查找匹配的转换
+                # Find matching transition
                 found_transition = False
                 for (sym, region), target_node in current_node.transitions.items():
                     if sym == symbol and str(region) == region_str:
@@ -303,7 +303,7 @@ def verify_samples_with_min3rta(min_3rta, positive_samples: List, negative_sampl
                     break
             print(f"=== END DETAILED ANALYSIS ===\n")
     
-    # 验证负样本
+    # Verify negative samples
     print(f"\nVerifying negative samples:")
     negative_errors = []
     for i, sample in enumerate(negative_samples):
@@ -314,10 +314,10 @@ def verify_samples_with_min3rta(min_3rta, positive_samples: List, negative_sampl
         else:
             print(f"  Sample {i+1}: {sample} -> REJECTED OK (path: {path})")
         
-        # 为每个sample输出详细的路径分析
+        # Output detailed path analysis for each sample
         print(f"    Path analysis: {' -> '.join([f'q{node_id}' for node_id in path])}")
     
-    # 总结
+    # Summary
     print(f"\n" + "="*60)
     print("VERIFICATION SUMMARY")
     print("="*60)
@@ -326,14 +326,14 @@ def verify_samples_with_min3rta(min_3rta, positive_samples: List, negative_sampl
     
     if positive_errors:
         print(f"\nPositive sample errors:")
-        for i, sample, path, error in positive_errors[:5]:  # 只显示前5个错误
+        for i, sample, path, error in positive_errors[:5]:  # Only show first 5 errors
             print(f"  Sample {i+1}: {sample} -> {error}")
         if len(positive_errors) > 5:
             print(f"  ... and {len(positive_errors) - 5} more errors")
     
     if negative_errors:
         print(f"\nNegative sample errors:")
-        for i, sample, path, error in negative_errors[:5]:  # 只显示前5个错误
+        for i, sample, path, error in negative_errors[:5]:  # Only show first 5 errors
             print(f"  Sample {i+1}: {sample} -> {error}")
         if len(negative_errors) > 5:
             print(f"  ... and {len(negative_errors) - 5} more errors")
@@ -341,18 +341,18 @@ def verify_samples_with_min3rta(min_3rta, positive_samples: List, negative_sampl
     return len(positive_errors) == 0 and len(negative_errors) == 0
 
 def analyze_time_regions(min_3rta, positive_samples: List, negative_samples: List):
-    """分析时间区域"""
+    """Analyze time regions"""
     print("\n" + "="*60)
     print("ANALYZING TIME REGIONS")
     print("="*60)
     
-    # 收集所有时间值和它们的区域
+    # Collect all time values and their regions
     time_region_mapping = {}
     all_samples = positive_samples + negative_samples
     
     for sample in all_samples:
         for symbol, time_val in sample:
-            # 确定区域
+            # Determine region
             is_integer = time_val == int(time_val)
             if is_integer:
                 region_str = f"[{int(time_val)}, {int(time_val)}]"
@@ -367,14 +367,14 @@ def analyze_time_regions(min_3rta, positive_samples: List, negative_samples: Lis
             
             time_region_mapping[key]['times'].append(time_val)
             
-            # 确定样本类型
+            # Determine sample type
             is_positive = sample in positive_samples
             if is_positive:
                 time_region_mapping[key]['positive'].append(time_val)
             else:
                 time_region_mapping[key]['negative'].append(time_val)
     
-    # 分析混合区域
+    # Analyze mixed regions
     mixed_regions = []
     for (symbol, region_str), data in time_region_mapping.items():
         positive_times = data['positive']
@@ -388,7 +388,7 @@ def analyze_time_regions(min_3rta, positive_samples: List, negative_samples: Lis
     
     if mixed_regions:
         print(f"\nMixed regions:")
-        for symbol, region_str, pos_times, neg_times in mixed_regions[:10]:  # 只显示前10个
+        for symbol, region_str, pos_times, neg_times in mixed_regions[:10]:  # Only show first 10
             print(f"  {symbol}/{region_str}: positive={len(pos_times)}, negative={len(neg_times)}")
             print(f"    Positive times: {pos_times[:5]}{'...' if len(pos_times) > 5 else ''}")
             print(f"    Negative times: {neg_times[:5]}{'...' if len(neg_times) > 5 else ''}")
@@ -396,7 +396,7 @@ def analyze_time_regions(min_3rta, positive_samples: List, negative_samples: Lis
             print(f"  ... and {len(mixed_regions) - 10} more mixed regions")
 
 def main():
-    """主函数"""
+    """Main function"""
     if len(sys.argv) != 2:
         print("Usage: python debug_min3rta.py <sample_file>")
         print("Example: python debug_min3rta.py traces_output/5_2_6-100.py")
@@ -414,34 +414,34 @@ def main():
     print(f"Start time: {time.strftime('%Y-%m-%d %H:%M:%S')}")
     
     try:
-        # 1. 加载样本
+        # 1. Load samples
         positive_samples, negative_samples = load_samples_from_file(sample_file)
         
         if not positive_samples and not negative_samples:
             print("Error: No samples loaded")
             return
         
-        # 2. 打印样本摘要
+        # 2. Print sample summary
         print_sample_summary(positive_samples, negative_samples)
         
-        # 3. 构建Min3RTA
+        # 3. Build Min3RTA
         min_3rta, drta = build_min3rta(positive_samples, negative_samples)
         
         if min_3rta is None:
             print("Error: Failed to build Min3RTA")
             return
         
-        # 4. 可视化Min3RTA
+        # 4. Visualize Min3RTA
         output_prefix = os.path.splitext(os.path.basename(sample_file))[0]
         visualize_min3rta(min_3rta, f"traces_output/{output_prefix}")
         
-        # 5. 验证样本
+        # 5. Verify samples
         all_correct = verify_samples_with_min3rta(min_3rta, positive_samples, negative_samples)
         
-        # 6. 分析时间区域
+        # 6. Analyze time regions
         analyze_time_regions(min_3rta, positive_samples, negative_samples)
         
-        # 7. 总结
+        # 7. Summary
         print(f"\n" + "="*60)
         print("FINAL SUMMARY")
         print("="*60)

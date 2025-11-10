@@ -3,8 +3,8 @@
 
 """
 DRTA.py
-确定性实时自动机(Deterministic Real-Time Automaton)的实现
-包含数据结构定义和相关功能函数
+Implementation of Deterministic Real-Time Automaton (DRTA)
+Contains data structure definitions and related functions
 """
 
 import os
@@ -14,75 +14,75 @@ import xml.dom.minidom as minidom
 from datetime import datetime
 from typing import Dict, List, Set, Tuple, Optional, Union, Any
 
-# 导入可视化相关模块
+# Import visualization related modules
 try:
     import graphviz
     GRAPHVIZ_AVAILABLE = True
 except ImportError:
     GRAPHVIZ_AVAILABLE = False
-    print("注意: graphviz库未安装或无法导入。")
-    print("如需使用graphviz，请运行: pip install graphviz")
-    print("并确保系统中安装了Graphviz软件: https://graphviz.org/download/")
+    print("Note: graphviz library not installed or cannot be imported.")
+    print("To use graphviz, run: pip install graphviz")
+    print("And ensure Graphviz software is installed: https://graphviz.org/download/")
 
-# 导入networkx
+# Import networkx
 try:
     import networkx as nx
     NETWORKX_AVAILABLE = True
 except ImportError:
     NETWORKX_AVAILABLE = False
-    print("注意: networkx库未安装或无法导入。")
-    print("如需使用networkx，请运行: pip install networkx")
+    print("Note: networkx library not installed or cannot be imported.")
+    print("To use networkx, run: pip install networkx")
 
-# 设置Graphviz可执行文件路径
+# Set Graphviz executable path
 GRAPHVIZ_DOT_PATH = "C:/Program Files/Graphviz/bin/dot.exe"
 if os.path.exists(GRAPHVIZ_DOT_PATH) and GRAPHVIZ_AVAILABLE:
-    # 如果存在，设置环境变量
+    # If exists, set environment variable
     os.environ["PATH"] += os.pathsep + os.path.dirname(GRAPHVIZ_DOT_PATH)
-    # 设置graphviz库的dot命令路径
+    # Set graphviz library dot command path
     graphviz.backend.dot_command = GRAPHVIZ_DOT_PATH
-    print(f"Graphviz路径已设置: {GRAPHVIZ_DOT_PATH}")
-    print("已配置graphviz库使用系统安装的Graphviz")
+    print(f"Graphviz path set: {GRAPHVIZ_DOT_PATH}")
+    print("Configured graphviz library to use system-installed Graphviz")
 
 class TimeRegion:
-    """表示时间区域的类，可以是单点[t,t]或区间(t1,t2)"""
+    """Class representing time region, can be a point [t,t] or interval (t1,t2)"""
     def __init__(self, lower, upper, lower_inclusive=True, upper_inclusive=False):
-        # 下界值
+        # Lower bound value
         self.lower = lower
-        # 上界值
+        # Upper bound value
         self.upper = upper
-        # 下界是否包含（闭区间）
+        # Whether lower bound is included (closed interval)
         self.lower_inclusive = lower_inclusive
-        # 上界是否包含（闭区间）
+        # Whether upper bound is included (closed interval)
         self.upper_inclusive = upper_inclusive
     
     def contains(self, value):
-        """检查该区域是否包含给定值"""
-        # 检查值是否大于等于下界（闭区间）或严格大于下界（开区间）
+        """Check if region contains given value"""
+        # Check if value is greater than or equal to lower bound (closed) or strictly greater than lower bound (open)
         if self.lower_inclusive:
             lower_check = value >= self.lower
         else:
             lower_check = value > self.lower
         
-        # 检查值是否小于等于上界（闭区间）或严格小于上界（开区间）
+        # Check if value is less than or equal to upper bound (closed) or strictly less than upper bound (open)
         if self.upper_inclusive:
             upper_check = value <= self.upper
         else:
             upper_check = value < self.upper
         
-        # 只有同时满足下界和上界条件时，返回True
+        # Only return True when both lower and upper conditions are satisfied
         return lower_check and upper_check
     
     def overlaps(self, other):
-        """检查两个区域是否有重叠"""
-        # 检查两个区域是否有重叠（一个区域的下界小于等于另一个区域的上界）
+        """Check if two regions overlap"""
+        # Check if two regions overlap (one region's lower bound is less than or equal to other's upper bound)
         has_overlap = (
             (self.lower <= other.upper and self.upper >= other.lower) or
             (other.lower <= self.upper and other.upper >= self.lower)
         )
         
-        # 检查是否有相邻但不重叠的情况
+        # Check if adjacent but non-overlapping
         if not has_overlap:
-            # 两个区间相邻的情况
+            # Two intervals are adjacent
             is_adjacent = (
                 (self.upper == other.lower and (self.upper_inclusive or other.lower_inclusive)) or
                 (other.upper == self.lower and (other.upper_inclusive or self.lower_inclusive))
@@ -92,56 +92,56 @@ class TimeRegion:
         return has_overlap
     
     def __str__(self):
-        # 字符串表示，根据包含关系显示为[x,y]、(x,y)、[x,y)或(x,y]
+        # String representation, display as [x,y], (x,y), [x,y) or (x,y] based on inclusion
         left = '[' if self.lower_inclusive else '('
         right = ']' if self.upper_inclusive else ')'
-        # 如果上界是无穷大，使用∞符号
+        # If upper bound is infinity, use ∞ symbol
         upper_str = str(self.upper) if self.upper != float('inf') else '∞'
         return f"{left}{self.lower}, {upper_str}{right}"
     
     def __eq__(self, other):
-        # 判断两个区域是否相等
+        # Check if two regions are equal
         if not isinstance(other, TimeRegion):
             return False
-        # 比较所有属性是否完全相同
+        # Compare all attributes are identical
         return (self.lower == other.lower and 
                 self.upper == other.upper and 
                 self.lower_inclusive == other.lower_inclusive and 
                 self.upper_inclusive == other.upper_inclusive)
     
     def __hash__(self):
-        # 生成哈希值，用于作为字典键或集合元素
+        # Generate hash value for use as dictionary key or set element
         return hash((self.lower, self.upper, self.lower_inclusive, self.upper_inclusive))
 
 class DRTA:
     """
-    确定性实时自动机(Deterministic Real-Time Automaton)
+    Deterministic Real-Time Automaton (DRTA)
     """
     def __init__(self):
-        # 使用networkx的MultiDiGraph作为基础数据结构
+        # Use networkx MultiDiGraph as base data structure
         if not NETWORKX_AVAILABLE:
-            raise ImportError("需要安装networkx库才能创建DRTA")
+            raise ImportError("networkx library required to create DRTA")
         
         self.graph = nx.MultiDiGraph()
-        self.root = None  # 初始状态
-        self.accepting_states = set()  # 接受状态集合
-        self.rejecting_states = set()  # 拒绝状态集合
-        self.alphabet = {}  # 字母表映射: symbol -> id
-        self.next_symbol_id = 0  # 下一个可用的符号ID
-        self.next_state_id = 0  # 下一个可用的状态ID
+        self.root = None  # Initial state
+        self.accepting_states = set()  # Set of accepting states
+        self.rejecting_states = set()  # Set of rejecting states
+        self.alphabet = {}  # Alphabet mapping: symbol -> id
+        self.next_symbol_id = 0  # Next available symbol ID
+        self.next_state_id = 0  # Next available state ID
     
     def add_state(self, is_accepting=False, is_rejecting=False, is_initial=False):
-        """添加新状态并返回其ID"""
+        """Add new state and return its ID"""
         state_id = self.next_state_id
         self.next_state_id += 1
         
-        # 添加节点，初始化属性
+        # Add node, initialize attributes
         self.graph.add_node(state_id, 
                            sources=[], 
                            regions=[], 
                            from_states=[])
         
-        # 设置状态类型
+        # Set state type
         if is_accepting:
             self.accepting_states.add(state_id)
         if is_rejecting:
@@ -152,7 +152,7 @@ class DRTA:
         return state_id
     
     def get_symbol_id(self, symbol):
-        """获取符号的ID，如果不存在则添加"""
+        """Get symbol ID, add if not exists"""
         if symbol not in self.alphabet:
             self.alphabet[symbol] = self.next_symbol_id
             self.next_symbol_id += 1
@@ -160,31 +160,31 @@ class DRTA:
     
     def add_transition(self, source_id, target_id, symbol, time_region):
         """
-        添加一个转换
+        Add a transition
         
-        参数:
-        source_id: 源状态ID
-        target_id: 目标状态ID
-        symbol: 转换符号
-        time_region: TimeRegion对象，表示时间约束
+        Parameters:
+        source_id: Source state ID
+        target_id: Target state ID
+        symbol: Transition symbol
+        time_region: TimeRegion object representing time constraint
         """
-        # 确保状态存在
+        # Ensure states exist
         if source_id not in self.graph:
-            raise ValueError(f"源状态ID {source_id} 不存在")
+            raise ValueError(f"Source state ID {source_id} does not exist")
         if target_id not in self.graph:
-            raise ValueError(f"目标状态ID {target_id} 不存在")
+            raise ValueError(f"Target state ID {target_id} does not exist")
         
-        # 获取符号ID
+        # Get symbol ID
         symbol_id = self.get_symbol_id(symbol)
         
-        # 检查是否已存在相同的转换
+        # Check if identical transition already exists
         if self.graph.has_edge(source_id, target_id):
             for edge_key, edge_data in self.graph.get_edge_data(source_id, target_id).items():
                 if edge_data.get('symbol_id') == symbol_id and edge_data.get('region') == str(time_region):
-                    # 已存在相同的转换，不重复添加
+                    # Identical transition exists, don't add duplicate
                     return edge_key
         
-        # 添加新的转换
+        # Add new transition
         key = self.graph.add_edge(source_id, target_id)
         self.graph.edges[source_id, target_id, key].update({
             'symbol': symbol,
@@ -193,7 +193,7 @@ class DRTA:
             'region_obj': time_region
         })
         
-        # 更新目标状态的源信息
+        # Update target state source information
         self.graph.nodes[target_id]['sources'].append(symbol)
         self.graph.nodes[target_id]['regions'].append(str(time_region))
         self.graph.nodes[target_id]['from_states'].append(source_id)
@@ -202,55 +202,55 @@ class DRTA:
 
     def remove_transition(self, source_id, target_id, key=None):
         """
-        移除一个转换
+        Remove a transition
         
-        参数:
-        source_id: 源状态ID
-        target_id: 目标状态ID
-        key: 可选的边键，如果未提供则移除所有从source到target的转换
+        Parameters:
+        source_id: Source state ID
+        target_id: Target state ID
+        key: Optional edge key, if not provided remove all transitions from source to target
         """
         if key is not None:
-            # 移除特定的转换
+            # Remove specific transition
             if self.graph.has_edge(source_id, target_id, key):
                 self.graph.remove_edge(source_id, target_id, key)
         else:
-            # 移除所有从source到target的转换
+            # Remove all transitions from source to target
             self.graph.remove_edges_from([(source_id, target_id, k) for k in self.graph[source_id][target_id]])
     
     def remove_state(self, state_id):
         """
-        移除一个状态及其所有转换
+        Remove a state and all its transitions
         
-        参数:
-        state_id: 要移除的状态ID
+        Parameters:
+        state_id: State ID to remove
         """
         if state_id not in self.graph:
             return
         
-        # 移除状态
+        # Remove state
         self.graph.remove_node(state_id)
         
-        # 更新接受/拒绝状态集合
+        # Update accepting/rejecting state sets
         if state_id in self.accepting_states:
             self.accepting_states.remove(state_id)
         if state_id in self.rejecting_states:
             self.rejecting_states.remove(state_id)
         
-        # 如果移除的是初始状态，将初始状态设置为None
+        # If removed state is initial state, set initial state to None
         if state_id == self.root:
             if len(self.graph) > 0:
-                self.root = list(self.graph.nodes)[0]  # 设置任意一个节点为新的初始状态
+                self.root = list(self.graph.nodes)[0]  # Set any node as new initial state
             else:
                 self.root = None
     
     def set_state_accepting(self, state_id, is_accepting=True):
-        """设置状态为接受状态"""
+        """Set state as accepting state"""
         if state_id not in self.graph:
-            raise ValueError(f"状态ID {state_id} 不存在")
+            raise ValueError(f"State ID {state_id} does not exist")
         
         if is_accepting:
             self.accepting_states.add(state_id)
-            # 确保不同时是拒绝状态
+            # Ensure not simultaneously rejecting
             if state_id in self.rejecting_states:
                 self.rejecting_states.remove(state_id)
         else:
@@ -258,13 +258,13 @@ class DRTA:
                 self.accepting_states.remove(state_id)
     
     def set_state_rejecting(self, state_id, is_rejecting=True):
-        """设置状态为拒绝状态"""
+        """Set state as rejecting state"""
         if state_id not in self.graph:
-            raise ValueError(f"状态ID {state_id} 不存在")
+            raise ValueError(f"State ID {state_id} does not exist")
         
         if is_rejecting:
             self.rejecting_states.add(state_id)
-            # 确保不同时是接受状态
+            # Ensure not simultaneously accepting
             if state_id in self.accepting_states:
                 self.accepting_states.remove(state_id)
         else:
@@ -272,39 +272,39 @@ class DRTA:
                 self.rejecting_states.remove(state_id)
     
     def set_initial_state(self, state_id):
-        """设置初始状态"""
+        """Set initial state"""
         if state_id not in self.graph:
-            raise ValueError(f"状态ID {state_id} 不存在")
+            raise ValueError(f"State ID {state_id} does not exist")
         self.root = state_id
     
     def print_automaton(self):
-        """打印自动机结构"""
-        print("确定性实时自动机(DRTA):")
-        print(f"状态数量: {len(self.graph.nodes)}")
-        print(f"接受状态数量: {len(self.accepting_states)}")
-        print(f"拒绝状态数量: {len(self.rejecting_states)}")
-        print(f"字母表: {self.alphabet}")
+        """Print automaton structure"""
+        print("Deterministic Real-Time Automaton (DRTA):")
+        print(f"Number of states: {len(self.graph.nodes)}")
+        print(f"Number of accepting states: {len(self.accepting_states)}")
+        print(f"Number of rejecting states: {len(self.rejecting_states)}")
+        print(f"Alphabet: {self.alphabet}")
         
-        # 打印所有状态
-        print("\n状态:")
+        # Print all states
+        print("\nStates:")
         for state_id in self.graph.nodes:
             state_type = []
             if state_id == self.root:
-                state_type.append("初始状态")
+                state_type.append("Initial state")
             if state_id in self.accepting_states:
-                state_type.append("接受状态")
+                state_type.append("Accepting state")
             if state_id in self.rejecting_states:
-                state_type.append("拒绝状态")
+                state_type.append("Rejecting state")
             
             state_type_str = " (".join(state_type) + ")" if state_type else ""
-            print(f"  状态 {state_id}{state_type_str}")
+            print(f"  State {state_id}{state_type_str}")
         
-        # 打印所有转换
-        print("\n转换:")
-        # 遍历所有节点对之间的边
+        # Print all transitions
+        print("\nTransitions:")
+        # Iterate over all edges between node pairs
         for source in self.graph.nodes:
             for target in self.graph.successors(source):
-                # 获取source到target的所有边
+                # Get all edges from source to target
                 edge_data_dict = self.graph.get_edge_data(source, target)
                 for key, data in edge_data_dict.items():
                     symbol = data.get('symbol', '?')
@@ -313,230 +313,230 @@ class DRTA:
     
     def visualize_as_graphviz(self, output_file="drta_automaton"):
         """
-        使用Graphviz将DRTA自动机可视化为图片
+        Visualize DRTA automaton as image using Graphviz
         
-        参数:
-        output_file: 输出文件名（不含扩展名）
+        Parameters:
+        output_file: Output filename (without extension)
         
-        返回:
-        生成的图片文件路径
+        Returns:
+        Generated image file path
         """
         if not GRAPHVIZ_AVAILABLE:
-            print("graphviz库不可用，无法生成可视化图像。")
+            print("graphviz library unavailable, cannot generate visualization image.")
             return None
         
-        # 创建有向图
+        # Create directed graph
         dot = graphviz.Digraph('DRTA', filename=output_file, format='png', 
                               engine='dot', encoding='utf-8')
-        dot.attr(rankdir='LR')  # 从左到右的布局
+        dot.attr(rankdir='LR')  # Left-to-right layout
         
-        # 为状态创建节点
+        # Create nodes for states
         for state_id in self.graph.nodes:
-            # 节点标签
+            # Node label
             label = f"q{state_id}"
             
-            # 节点属性
+            # Node attributes
             attrs = {
                 'shape': 'circle',
                 'style': 'filled',
                 'fillcolor': 'white',
-                'fontname': 'SimSun'  # 使用中文字体
+                'fontname': 'SimSun'  # Use Chinese font
             }
             
-            # 特殊状态的样式
+            # Special state styles
             if state_id == self.root:
-                attrs['penwidth'] = '2'  # 初始状态加粗轮廓
+                attrs['penwidth'] = '2'  # Initial state bold outline
             
             if state_id in self.accepting_states:
-                attrs['shape'] = 'doublecircle'  # 接受状态双圈
-                attrs['fillcolor'] = '#e6ffcc'  # 淡绿色
+                attrs['shape'] = 'doublecircle'  # Accepting state double circle
+                attrs['fillcolor'] = '#e6ffcc'  # Light green
             elif state_id in self.rejecting_states:
-                attrs['fillcolor'] = '#ffcccc'  # 淡红色
+                attrs['fillcolor'] = '#ffcccc'  # Light red
             
-            # 添加节点
+            # Add node
             dot.node(str(state_id), label, **attrs)
         
-        # 初始状态的指示箭头
+        # Initial state indicator arrow
         if self.root is not None:
             dot.node('start', label='', shape='none')
             dot.edge('start', str(self.root), arrowhead='normal')
         
-        # 添加转换边
-        processed_edges = set()  # 避免重复添加边
+        # Add transition edges
+        processed_edges = set()  # Avoid duplicate edges
         
-        # 遍历所有节点对之间的边
+        # Iterate over all edges between node pairs
         for source in self.graph.nodes:
             for target in self.graph.successors(source):
-                # 获取source到target的所有边
+                # Get all edges from source to target
                 edge_data_dict = self.graph.get_edge_data(source, target)
                 for key, data in edge_data_dict.items():
                     symbol = data.get('symbol', '?')
                     region = data.get('region', '?')
                     
-                    # 创建边标识，避免重复
+                    # Create edge identifier to avoid duplicates
                     edge_key = (source, target, symbol, region)
                     if edge_key in processed_edges:
                         continue
                     
-                    # 边标签
+                    # Edge label
                     edge_label = f"{symbol}/{region}"
                     
-                    # 添加边
+                    # Add edge
                     dot.edge(str(source), str(target), label=edge_label, fontname='SimSun')
                     processed_edges.add(edge_key)
         
-        # 保存图片
+        # Save image
         try:
-            dot.render(cleanup=True)  # 生成图像并清理dot文件
-            print(f"\n已保存DRTA图形到文件: {output_file}.png")
+            dot.render(cleanup=True)  # Generate image and clean up dot file
+            print(f"\nDRTA graph saved to file: {output_file}.png")
             
-            # 显示绝对路径
+            # Display absolute path
             abs_path = os.path.abspath(f"{output_file}.png")
-            print(f"绝对路径: {abs_path}")
+            print(f"Absolute path: {abs_path}")
             return abs_path
         except Exception as e:
-            print(f"使用graphviz生成图片时出错: {e}")
+            print(f"Error generating image with graphviz: {e}")
             return None
     
     def export_to_uppaal(self, filename="drta_model.xml"):
         """
-        将DRTA结构导出为UPPAAL XML格式
+        Export DRTA structure to UPPAAL XML format
         
-        参数:
-        filename: 输出的XML文件名
+        Parameters:
+        filename: Output XML filename
         
-        返回:
-        生成的XML文件路径
+        Returns:
+        Generated XML file path
         """
-        # 创建UPPAAL XML根元素
+        # Create UPPAAL XML root element
         root = ET.Element("nta")
         
-        # 添加声明部分
+        # Add declaration section
         declaration = ET.SubElement(root, "declaration")
-        declaration.text = "// 时钟声明\nclock x;\n\n// 常量声明"
+        declaration.text = "// Clock declaration\nclock x;\n\n// Constant declaration"
         
-        # 创建模板元素
+        # Create template element
         template = ET.SubElement(root, "template")
         
-        # 添加模板名称
+        # Add template name
         name = ET.SubElement(template, "name")
         name.text = "DRTA_Model"
         
-        # 添加局部声明
+        # Add local declaration
         local_declaration = ET.SubElement(template, "declaration")
-        local_declaration.text = "// 局部变量声明"
+        local_declaration.text = "// Local variable declaration"
         
-        # 添加所有位置(节点)
+        # Add all locations (nodes)
         for state_id in self.graph.nodes:
             location = ET.SubElement(template, "location")
             location.set("id", f"id{state_id}")
             
-            # 添加名称标签
+            # Add name label
             name_label = ET.SubElement(location, "name")
             name_label.text = f"q{state_id}"
             
-            # 设置位置坐标 (简单布局)
+            # Set location coordinates (simple layout)
             coordinate_x = (state_id % 5) * 150 + 100
             coordinate_y = (state_id // 5) * 150 + 100
             name_label.set("x", str(coordinate_x))
             name_label.set("y", str(coordinate_y - 30))
             
-            # 设置位置属性
+            # Set location attributes
             if state_id in self.accepting_states:
-                # 接受状态使用提交位置
+                # Accepting state uses committed location
                 ET.SubElement(location, "committed")
             
-            # 设置不变式 (如果有时间约束)
+            # Set invariant (if time constraints exist)
             if state_id in self.rejecting_states:
-                # 拒绝状态使用紧急位置
+                # Rejecting state uses urgent location
                 ET.SubElement(location, "urgent")
         
-        # 添加初始位置
+        # Add initial location
         if self.root is not None:
             init = ET.SubElement(template, "init")
             init.set("ref", f"id{self.root}")
         
-        # 添加所有转换(边)
-        # 遍历所有节点对之间的边
+        # Add all transitions (edges)
+        # Iterate over all edges between node pairs
         for source in self.graph.nodes:
             for target in self.graph.successors(source):
-                # 获取source到target的所有边
+                # Get all edges from source to target
                 edge_data_dict = self.graph.get_edge_data(source, target)
                 for key, data in edge_data_dict.items():
                     symbol = data.get('symbol', '?')
                     region_str = data.get('region', '(0, inf)')
                     
-                    # 创建转换元素
+                    # Create transition element
                     transition = ET.SubElement(template, "transition")
                     
-                    # 设置源和目标
+                    # Set source and target
                     source_elem = ET.SubElement(transition, "source")
                     source_elem.set("ref", f"id{source}")
                     
                     target_elem = ET.SubElement(transition, "target")
                     target_elem.set("ref", f"id{target}")
                     
-                    # 设置标签 (同步、选择、保护、更新)
-                    # 解析区域字符串，提取时间约束
+                    # Set labels (synchronization, selection, guard, update)
+                    # Parse region string, extract time constraints
                     region_text = region_str.replace("[", "").replace("]", "").replace("(", "").replace(")", "").replace(" ", "")
                     if ',' in region_text:
                         lower, upper = region_text.split(',')
                         if upper == "∞" or upper == "inf":
                             guard_text = f"x >= {lower}"
                         else:
-                            if '[' in region_str:  # 闭区间下界
+                            if '[' in region_str:  # Closed interval lower bound
                                 lower_op = ">="
-                            else:  # 开区间下界
+                            else:  # Open interval lower bound
                                 lower_op = ">"
                             
-                            if ']' in region_str:  # 闭区间上界
+                            if ']' in region_str:  # Closed interval upper bound
                                 upper_op = "<="
-                            else:  # 开区间上界
+                            else:  # Open interval upper bound
                                 upper_op = "<"
                             
                             guard_text = f"x {lower_op} {lower} && x {upper_op} {upper}"
                     else:
-                        # 单点区间
+                        # Point interval
                         guard_text = f"x == {region_text}"
                     
-                    # 添加保护条件
+                    # Add guard condition
                     guard = ET.SubElement(transition, "guard")
                     guard.text = guard_text
                     guard.set("x", str((source % 5) * 150 + 50))
                     guard.set("y", str((source // 5) * 150 + 50))
                     
-                    # 添加同步标签
+                    # Add synchronization label
                     sync = ET.SubElement(transition, "synchronisation")
                     sync.text = f"{symbol}!"
                     sync.set("x", str((source % 5) * 150 + 50))
                     sync.set("y", str((source // 5) * 150 + 70))
                     
-                    # 添加更新标签 (重置时钟)
+                    # Add update label (reset clock)
                     update = ET.SubElement(transition, "assignment")
                     update.text = "x = 0"
                     update.set("x", str((source % 5) * 150 + 50))
                     update.set("y", str((source // 5) * 150 + 90))
                     
-                    # 添加注释
+                    # Add comment
                     nail = ET.SubElement(transition, "nail")
                     mid_x = ((source % 5) + (target % 5)) * 75 + 100
                     mid_y = ((source // 5) + (target // 5)) * 75 + 100
                     nail.set("x", str(mid_x))
                     nail.set("y", str(mid_y))
         
-        # 添加系统声明
+        # Add system declaration
         system = ET.SubElement(root, "system")
-        system.text = "// 进程实例化\nsystem DRTA_Model;"
+        system.text = "// Process instantiation\nsystem DRTA_Model;"
         
-        # 添加查询
+        # Add queries
         queries = ET.SubElement(root, "queries")
         query = ET.SubElement(queries, "query")
         formula = ET.SubElement(query, "formula")
-        formula.text = "E<> true"  # 示例查询
+        formula.text = "E<> true"  # Example query
         comment = ET.SubElement(query, "comment")
-        comment.text = "验证模型的可达性"
+        comment.text = "Verify model reachability"
         
-        # 美化XML并写入文件
+        # Beautify XML and write to file
         xml_str = ET.tostring(root, encoding='utf-8')
         dom = minidom.parseString(xml_str)
         pretty_xml = dom.toprettyxml(indent="  ")
@@ -544,36 +544,36 @@ class DRTA:
         with open(filename, "w", encoding="utf-8") as f:
             f.write(pretty_xml)
         
-        print(f"\n已生成UPPAAL模型文件: {filename}")
+        print(f"\nGenerated UPPAAL model file: {filename}")
         abs_path = os.path.abspath(filename)
-        print(f"绝对路径: {abs_path}")
+        print(f"Absolute path: {abs_path}")
         
         return abs_path
 
 def accepts(drta, word):
     """
-    检查DRTA是否接受一个时间字(timed word)
+    Check if DRTA accepts a timed word
     
-    参数:
-    drta: DRTA对象
-    word: 时间字，格式为[(symbol1, time1), (symbol2, time2), ...]
+    Parameters:
+    drta: DRTA object
+    word: Timed word, format: [(symbol1, time1), (symbol2, time2), ...]
     
-    返回:
-    布尔值，表示是否接受
+    Returns:
+    Boolean value indicating acceptance
     """
     if not word:
-        # 空词的情况，检查初始状态是否是接受状态
+        # Empty word case, check if initial state is accepting
         return drta.root in drta.accepting_states
     
     current_state = drta.root
     
     for symbol, time in word:
-        # 查找匹配的转换
+        # Find matching transition
         found_transition = False
         
-        # 检查从当前状态出发的所有边
+        # Check all edges from current state
         for target in drta.graph.successors(current_state):
-            # 获取从current_state到target的所有边
+            # Get all edges from current_state to target
             edge_data_dict = drta.graph.get_edge_data(current_state, target)
             for key, data in edge_data_dict.items():
                 if data.get('symbol') == symbol:
@@ -586,49 +586,49 @@ def accepts(drta, word):
                 break
         
         if not found_transition:
-            # 没有找到匹配的转换，拒绝
+            # No matching transition found, reject
             return False
     
-    # 检查最终状态是否是接受状态
+    # Check if final state is accepting
     return current_state in drta.accepting_states
 
 def main():
-    """示例代码，展示DRTA的使用"""
-    # 创建一个DRTA对象
+    """Example code demonstrating DRTA usage"""
+    # Create a DRTA object
     drta = DRTA()
     
-    # 添加状态
+    # Add states
     q0 = drta.add_state(is_initial=True)
     q1 = drta.add_state()
     q2 = drta.add_state(is_accepting=True)
     q3 = drta.add_state()
     q4 = drta.add_state(is_rejecting=True)
     
-    # 添加转换
+    # Add transitions
     drta.add_transition(q0, q1, 'a', TimeRegion(1, 2, False, False))  # (1,2)
     drta.add_transition(q0, q3, 'b', TimeRegion(1, 1, True, True))    # [1,1]
     drta.add_transition(q1, q2, 'a', TimeRegion(2, 3, False, False))  # (2,3)
     drta.add_transition(q3, q4, 'a', TimeRegion(3, float('inf'), False, False))  # (3,∞)
     
-    # 打印自动机结构
+    # Print automaton structure
     drta.print_automaton()
     
-    # 可视化自动机
+    # Visualize automaton
     drta.visualize_as_graphviz("drta_example")
     
-    # 导出为UPPAAL格式
+    # Export to UPPAAL format
     drta.export_to_uppaal("drta_example.xml")
     
-    # 测试接受/拒绝样例
+    # Test accept/reject examples
     test_words = [
-        [('a', 1.5), ('a', 2.5)],  # 应该接受
-        [('b', 1), ('a', 3.5)],    # 应该拒绝
-        [('a', 0.5)]               # 应该拒绝(无匹配转换)
+        [('a', 1.5), ('a', 2.5)],  # Should accept
+        [('b', 1), ('a', 3.5)],    # Should reject
+        [('a', 0.5)]               # Should reject (no matching transition)
     ]
     
-    print("\n接受/拒绝测试:")
+    print("\nAccept/Reject tests:")
     for word in test_words:
-        result = "接受" if accepts(drta, word) else "拒绝"
+        result = "Accept" if accepts(drta, word) else "Reject"
         print(f"  {word}: {result}")
 
 if __name__ == "__main__":
