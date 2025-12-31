@@ -365,16 +365,16 @@ def getRTAParser(subparsers):
                           help='save the output automaton into the specified DOT file')
  
 def getRTACommandline(args):
-  cmdline = f'python3 RTA/test_encoding.py {args.in_files} && rm -r RTA/traces_output traces_output tdrta_raw_visualization tdrta_raw_visualization.png tdrta_optimized_visualization.png'
+  cmdline = f'python3 RTA/test_encoding.py {args.in_files}'
+  filename = str(args.in_files).removesuffix('.py').split('/')[-1]
   if args.out_files:
-    cmdline = cmdline + f' && mv tdrta_optimized_visualization {args.out_files}'
-  else:
-    cmdline = cmdline + ' tdrta_optimized_visualization'
+    cmdline = cmdline + f' --save-files && mv "traces_output/{filename}/tdrta_optimized_visualization" {args.out_files}'
+  cmdline = cmdline + ' && rm -rf traces_output'
   return cmdline
 
 if __name__ == '__main__':
  
-  main_parser = argparse.ArgumentParser(description='Learn different types of automata')
+  main_parser = argparse.ArgumentParser(description='Learn different types of automata', exit_on_error=True)
 
   subparsers = main_parser.add_subparsers(title='automaton type', dest='type', description='type of automata to work with')
 
@@ -387,6 +387,8 @@ if __name__ == '__main__':
   getRTAParser(subparsers)
 
   generalArgs = main_parser.parse_args()
+
+  cmdline = 'echo "No automaton type specified; check the help to know how to specify it"'
 
   match generalArgs.type:
     case 'dba':
